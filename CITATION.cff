@@ -1,0 +1,41 @@
+cff-version: 1.2.0
+message: "If you use this work or its formalization, please cite it as below."
+title: "The 100% Conjecture for Thue Equations over Q and Imaginary Quadratic Fields"
+version: "1.0.0"
+type: software
+authors:
+  - given-names: "Linh V. H."
+    family-names: "Le"
+    orcid: "https://orcid.org/0009-0009-4743-5806"
+abstract: "We prove the fixed-right-hand-side 100% conjecture of Bernadette Faye: for every n >= 3, K = Q or any imaginary quadratic field, and nonzero h in O_K, the proportion of degree-n binary forms of height at most X representing h tends to zero. The proof combines a sharp pointed-curve height bound and an elementary small-solution count for n >= 4, and Cayley's cubic covariants plus a Minkowski-lattice adaptation of Chan–Koymans cusp counting for n = 3. The Lean-verified limit is conditional exactly on the formalized statements of Alpöge's sharp Mordell height theorem and fixed-degree abc inequality; a separate symbolic script checks identities and finite local cases only."
+license: "Apache-2.0"
+repository-code: "https://github.com/linh-math-proofs/faye-2612-07466-c4c6ed8d3"
+date-released: "2026-12-14"
+doi: "10.5281/zenodo.25033790"
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.25033790"
+    description: "Zenodo Concept DOI (always resolves to the latest version)"
+keywords:
+  - "mathematics"
+  - "Lean 4"
+  - "Mathlib"
+  - "formal verification"
+  - "Thue equations"
+  - "binary forms"
+  - "integral Hasse principle"
+  - "imaginary quadratic fields"
+  - "arithmetic statistics"
+  - "Diophantine heights"
+references:
+  - type: article
+    title: "Thue equations over Q and imaginary quadratic fields: small solutions, failures of the integral Hasse principle and the 100% conjecture on average"
+    authors:
+      - given-names: "Bernadette"
+        family-names: "Faye"
+    year: 2026
+    identifiers:
+      - type: other
+        value: "arXiv:2612.07466"
+        description: "arXiv identifier of the source problem"
+    url: "https://arxiv.org/abs/2612.07466"

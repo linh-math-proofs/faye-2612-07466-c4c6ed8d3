@@ -1,0 +1,65 @@
+name = "proof_ws"
+version = "0.1.0"
+defaultTargets = ["Alpoge", "Defs", "CubicAbc", "CubicAlgebra", "CubicCusp", "CubicMain", "HighDegreeHeight", "IdealCongruences", "ProjLineHeight", "RingHelpers", "SmallSolutions", "Solution"]
+
+[leanOptions]
+pp.unicode.fun = true
+autoImplicit = false
+relaxedAutoImplicit = false
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "v4.35.0"
+
+[[lean_lib]]
+name = "Alpoge"
+roots = ["Alpoge.AbcInequalityFields", "Alpoge.SharpMordellConjecture"]
+
+[[lean_lib]]
+name = "Defs"
+roots = ["Defs"]
+
+[[lean_lib]]
+name = "CubicAbc"
+roots = ["CubicAbc"]
+
+[[lean_lib]]
+name = "CubicAlgebra"
+roots = ["CubicAlgebra"]
+
+[[lean_lib]]
+name = "CubicCusp"
+roots = ["CubicCusp"]
+
+[[lean_lib]]
+name = "CubicMain"
+roots = ["CubicMain"]
+
+[[lean_lib]]
+name = "HighDegreeHeight"
+roots = ["HighDegreeHeight"]
+
+[[lean_lib]]
+name = "IdealCongruences"
+roots = ["IdealCongruences"]
+
+[[lean_lib]]
+name = "ProjLineHeight"
+roots = ["ProjLineHeight"]
+
+[[lean_lib]]
+name = "RingHelpers"
+roots = ["RingHelpers"]
+
+[[lean_lib]]
+name = "SmallSolutions"
+roots = ["SmallSolutions"]
+
+[[lean_lib]]
+name = "Solution"
+roots = ["Solution"]
+
+[[lean_lib]]
+name = "Challenge"
+roots = ["Challenge"]
