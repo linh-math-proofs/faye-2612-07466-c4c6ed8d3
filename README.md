@@ -5,6 +5,12 @@
 **Source Problem:** [arXiv:2612.07466](https://arxiv.org/abs/2612.07466)  
 **Read:** [Overview](OVERVIEW.pdf) · [Research Note](RESEARCH_NOTE.pdf) · [Review Guide](REVIEW_GUIDE.md)
 
+## Quick Idea (Overview)
+
+[![Research Overview](OVERVIEW.png)](OVERVIEW.pdf)
+
+**Download:** [Overview PDF](https://github.com/linh-math-proofs/faye-2612-07466-c4c6ed8d3/raw/main/OVERVIEW.pdf) · [Research Note PDF](https://github.com/linh-math-proofs/faye-2612-07466-c4c6ed8d3/raw/main/RESEARCH_NOTE.pdf) · [Preview PDFs on Zenodo](https://doi.org/10.5281/zenodo.25033790)
+
 We prove the fixed-right-hand-side 100% conjecture of Bernadette Faye: for every n >= 3, K = Q or any imaginary quadratic field, and nonzero h in O_K, the proportion of degree-n binary forms of height at most X representing h tends to zero. The proof combines a sharp pointed-curve height bound and an elementary small-solution count for n >= 4, and Cayley's cubic covariants plus a Minkowski-lattice adaptation of Chan–Koymans cusp counting for n = 3. The Lean-verified limit is conditional exactly on the formalized statements of Alpöge's sharp Mordell height theorem and fixed-degree abc inequality; a separate symbolic script checks identities and finite local cases only.
 
 - **Axioms.** Depends on Lean's standard axioms plus declared external axioms: `Alpoge.AbcInequalityFields.statement`, `Alpoge.SharpMordellConjecture.statement`. There is no `sorry`, no `native_decide`, and no custom axiom in any proof module (`Defs.lean`, `Solution.lean`, and helper modules); `Challenge.lean` holds `sorry` stubs by design as the challenge specification.
