@@ -7,7 +7,7 @@ public import UniversalHeight
 
 Proves Theorem 2.4 (`cusp_dyadic_count`, the `𝓞 K` Chan–Koymans cusp bound for arbitrary class
 number `h_K ≥ 1`) and combines it with `UniversalHeight.cubic_hessian_cap` (Theorem 1.3(2),
-using only `Alpoge.SharpMordellConjecture.statement` with no `abc` axiom) to establish
+using only the explicit `LineHeightWith` hypothesis `SharpMordell.SharpMordellLineHeight`) to establish
 Conjecture 1.1 (`thue_conj_degree_three`) for binary cubic forms over `ℚ` and every imaginary
 quadratic field. -/
 
@@ -2606,7 +2606,7 @@ theorem cusp_dyadic_count {K : Type} [Field K] [NumberField K]
 (arbitrary class number `h_K ≥ 1`) and any nonzero `h ∈ 𝓞 K`,
 `solubleCount ι 3 h X / formsCount ι 3 X → 0` as `X → ∞`. -/
 theorem thue_conj_degree_three {K : Type} [Field K] [NumberField K]
-    (hK : IsQOrImaginaryQuadratic K) (ι : K →+* ℂ)
+    (hAlpoge : SharpMordell.SharpMordellLineHeight) (hK : IsQOrImaginaryQuadratic K) (ι : K →+* ℂ)
     {h : 𝓞 K} (hh : h ≠ 0) :
     Filter.Tendsto
       (fun X : ℝ => (solubleCount ι 3 h X : ℝ) / (formsCount ι 3 X : ℝ))
@@ -2618,7 +2618,7 @@ theorem thue_conj_degree_three {K : Type} [Field K] [NumberField K]
   have hh_ge1 : 1 ≤ ‖ι (h : K)‖ := one_le_norm_of_ne_zero hK ι hh
   obtain ⟨C_sd, hCsd_pos, hsd⟩ := small_disc_cubic_count hK ι
   obtain ⟨c_low, hclow_pos, hclow⟩ := exists_formsCount_ge hK ι 3
-  obtain ⟨C₁, hC1_ge1, hhess⟩ := cubic_hessian_cap hK ι hh
+  obtain ⟨C₁, hC1_ge1, hhess⟩ := cubic_hessian_cap hAlpoge hK ι hh
   obtain ⟨C₀, hC0_ge1, hcusp⟩ := cusp_dyadic_count hK ι
   obtain ⟨C_bulk, hCbulk_pos, hbulk⟩ := bulk_cusp_count hK ι hC0_ge1
   obtain ⟨C_cusp, hCcusp_pos, hcusp_e⟩ := hcusp (0.005 * (d : ℝ)) (by positivity)

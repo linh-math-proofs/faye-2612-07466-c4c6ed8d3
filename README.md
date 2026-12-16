@@ -1,5 +1,7 @@
 # Exact Asymptotics and the 100% Conjecture for Thue Equations over Q and Imaginary Quadratic Fields
 
+[![Palomar Mechanical Preflight](https://github.com/linh-math-proofs/faye-2612-07466-c4c6ed8d3/actions/workflows/palomar-preflight.yml/badge.svg)](https://github.com/linh-math-proofs/faye-2612-07466-c4c6ed8d3/actions/workflows/palomar-preflight.yml)
+
 **Author:** Linh V. H. Le (ORCID: [0009-0009-4743-5806](https://orcid.org/0009-0009-4743-5806))  
 **Zenodo Archive (Concept DOI):** [https://doi.org/10.5281/zenodo.25033790](https://doi.org/10.5281/zenodo.25033790)  
 **Source Problem:** [arXiv:2612.07466](https://arxiv.org/abs/2612.07466)  
@@ -13,13 +15,13 @@
 
 Let K be Q or any imaginary quadratic field of arbitrary class number h_K >= 1, d = [K:Q] in {1, 2}, n >= 3, and h in O_K \ {0}. We prove the exact class-group asymptotic lim_{X -> infinity} X^{-dn} N_h(X) = e_n^{-1} sum_{d^n | h O_K} kappa_{n,K}([d]) > 0 for the number of degree-n binary forms over O_K of height at most X representing h. This resolves both Conjecture 1.1 (the fixed-h 100% conjecture for integral Hasse principle failures) and Conjecture 9.2 of Bernadette Faye (arXiv:2612.07466v1), as well as Marques's limiting-constant question (arXiv:2509.09934, Remark 3.1), without any class-number restriction. The proof uses a single 2026 input—Alpöge's sharp pointed-curve height theorem (Alpoge.SharpMordellConjecture.statement)—which simultaneously yields an optimal solution-height cap for all n >= 3 and a uniform cubic-Hessian cap |4 H_F(x_0, y_0)| << |disc(F)|^{2+epsilon} (eliminating any separate abc input), combined in degree 3 with Cayley's covariants and an O_K adaptation of Chan and Koymans's Mordell-quartic cusp estimate. The fixed-h density-zero limit N_h(X)/#F_n(X) -> 0 is verified in Lean relative to standard axioms plus Alpoge.SharpMordellConjecture.statement; the exact asymptotic, sharper tail exponents, and Faye's local-solubility equivalence are established in prose.
 
-- **Axioms.** Depends on Lean's standard axioms plus declared external axioms: `Alpoge.SharpMordellConjecture.statement`. There is no `sorry`, no `native_decide`, and no custom axiom in any proof module (`Defs.lean`, `Solution.lean`, and helper modules); `Challenge.lean` holds `sorry` stubs by design as the challenge specification.
-- **Versions.** Lean `v4.35.0` (`leanprover/lean4:v4.35.0`) and Mathlib `56a005855ea17e0b0958f73ec801ae140b0a1679`.
-- **Size.** 12 Lean modules (16,143 lines total), including the 109-line standalone specification [`Challenge.lean`](Challenge.lean).
+- **Axioms.** Every verified theorem depends only on Lean's three standard axioms (`propext`, `Classical.choice`, `Quot.sound`). There is no `sorry`, no `native_decide`, and no custom axiom in any proof module (`Defs.lean`, `Solution.lean`, and helper modules); `Challenge.lean` holds `sorry` stubs by design as the challenge specification.
+- **Versions.** Lean `v4.36.0` (`leanprover/lean4:v4.36.0`) and Mathlib `fc4f59e577feb1a4956671bc04ac18aaaf8cd842`.
+- **Size.** 11 Lean modules (15,438 lines total), including the 31-line standalone specification [`Challenge.lean`](Challenge.lean).
 
 ## What is proved
 
-The formal statement is fixed in [`Challenge.lean`](Challenge.lean) (109 lines, SHA-256 `3d4c5e9fd1b2e775…`), which imports only Mathlib and contains the definitions, sanity anchors, and target theorem statement(s). What a human reviewer must check is only `Challenge.lean` and the Mathlib definitions it uses; Lean's kernel checks everything else.
+The formal statement is fixed in [`Challenge.lean`](Challenge.lean) (31 lines, SHA-256 `4e65590251b5f58c…`), which imports only Mathlib and contains the definitions, sanity anchors, and target theorem statement(s). What a human reviewer must check is only `Challenge.lean` and the Mathlib definitions it uses; Lean's kernel checks everything else.
 
 | declaration | role | module |
 |---|---|---|
@@ -56,15 +58,16 @@ See [`REVIEW_GUIDE.md`](REVIEW_GUIDE.md) for the verbatim specification, module 
 
 | check | result |
 |---|---|
-| Lean kernel & Comparator | PASS — verified with `lake build`, `leanchecker`, and `lake comparator --paranoid` (`0` `sorry` in proof modules; axioms: `Alpoge.SharpMordellConjecture.statement`). |
-| Static anti-cheating scan | PASS (`files=12 violations=1`) — comment-stripped scan for `sorry`, `admit`, `axiom`, `native_decide`, `implemented_by`, `extern`, `unsafe`, `opaque`, `partial def`, and metaprogramming (`Challenge.lean` target stubs exempt from `sorry` only). |
-| Frozen specification digests | `Challenge.lean` `3d4c5e9fd1b2e775…`, `Defs.lean` `c3a9dd87796582ef…` (full SHA-256 in [`REVIEW_GUIDE.md`](REVIEW_GUIDE.md)). |
+| Lean kernel & Comparator | PASS — verified with `lake build`, `leanchecker`, and `lake comparator --paranoid` (`0` `sorry` in proof modules; axioms: `propext`, `Quot.sound`, `Classical.choice`). |
+| Static anti-cheating scan | PASS (`files=11 violations=0`) — comment-stripped scan for `sorry`, `admit`, `axiom`, `native_decide`, `implemented_by`, `extern`, `unsafe`, `opaque`, `partial def`, and metaprogramming (`Challenge.lean` target stubs exempt from `sorry` only). |
+| Frozen specification digests | `Challenge.lean` `4e65590251b5f58c…`, `Defs.lean` `4c95b4cdc4210bda…` (full SHA-256 in [`REVIEW_GUIDE.md`](REVIEW_GUIDE.md)). |
+| GitHub Actions preflight | [`.github/workflows/palomar-preflight.yml`](.github/workflows/palomar-preflight.yml) runs Palomar Mechanical Preflight on `main`. |
 | Companion computational sanity check | PASS — [`scripts/verify_alt.py`](scripts/verify_alt.py) (finite/numerical checks accompanying the paper proof, not a formal proof; requires `pip install sympy`). |
 
 ## How to verify
 
 **Prerequisites:**
-- **Lean / elan:** Install [elan](https://github.com/leanprover/elan) (automatically selects `leanprover/lean4:v4.35.0` from `lean-toolchain`). Allow ~7 GB of disk space for the prebuilt Mathlib `.olean` cache.
+- **Lean / elan:** Install [elan](https://github.com/leanprover/elan) (automatically selects `leanprover/lean4:v4.36.0` from `lean-toolchain`). Allow ~7 GB of disk space for the prebuilt Mathlib `.olean` cache.
 - **Comparator (optional full replay):** On Linux, `lake comparator --paranoid` uses `bubblewrap` (`bwrap`, e.g. `sudo apt install bubblewrap`).
 - **Python 3.10+:** Install required packages: `pip install sympy`.
 
@@ -88,7 +91,7 @@ python3 scripts/verify_alt.py
 | [`Challenge.lean`](Challenge.lean) | **Trusted specification** (standalone problem definitions, sanity anchors, and target theorem) |
 | [`Defs.lean`](Defs.lean) | Shared definitions imported by proof modules (matching the definitions in `Challenge.lean`) |
 | [`Solution.lean`](Solution.lean) | Top-level Lean 4 proof assembly |
-| [`Alpoge/SharpMordellConjecture.lean`](Alpoge/SharpMordellConjecture.lean), [`CubicAlgebra.lean`](CubicAlgebra.lean), [`CubicCusp.lean`](CubicCusp.lean), [`CubicThue.lean`](CubicThue.lean), [`IdealCongruences.lean`](IdealCongruences.lean), [`ProjLineHeight.lean`](ProjLineHeight.lean), +3 more | Supporting Lean 4 proof modules |
+| [`CubicAlgebra.lean`](CubicAlgebra.lean), [`CubicCusp.lean`](CubicCusp.lean), [`CubicThue.lean`](CubicThue.lean), [`IdealCongruences.lean`](IdealCongruences.lean), [`ProjLineHeight.lean`](ProjLineHeight.lean), [`RingHelpers.lean`](RingHelpers.lean), +2 more | Supporting Lean 4 proof modules |
 | [`comparator.json`](comparator.json) | Comparator target declarations and permitted axiom list |
 | [`formalization.yaml`](formalization.yaml) | Machine-readable formalization metadata (Palomar / Mathlib initiative schema v0.4) |
 | `lean-toolchain`, `lakefile.toml`, `lake-manifest.json` | Pinned Lean toolchain and Mathlib dependency versions |
@@ -99,8 +102,8 @@ python3 scripts/verify_alt.py
 ## Trust base
 
 You trust:
-- the Lean `v4.35.0` kernel;
-- Mathlib (`56a005855ea1`) and its pinned dependencies in `lake-manifest.json`;
+- the Lean `v4.36.0` kernel;
+- Mathlib (`fc4f59e577fe`) and its pinned dependencies in `lake-manifest.json`;
 - [`Challenge.lean`](Challenge.lean) (or the top-level theorem statements) and the Mathlib definitions it uses.
 
 All proof modules are compiled from source and checked by Lean's kernel.

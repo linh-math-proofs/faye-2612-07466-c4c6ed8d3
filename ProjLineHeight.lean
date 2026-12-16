@@ -1,7 +1,7 @@
 module
 
 public import Mathlib
-public import Alpoge.SharpMordellConjecture
+public import Defs
 
 @[expose] public section
 
@@ -869,11 +869,23 @@ instance projLineToSpec_geometricallyIntegral (K : Type) [Field K] :
   let e : W ≅ projLine L := h.isoPullback ≪≫ hpb.isoPullback.symm
   exact IsIntegral.of_isIso e.inv
 
-/-- `ℙ¹_K` packaged as a `SmoothCurve K` for `Alpoge.SharpMordellConjecture`. -/
+/-- `ℙ¹_K` packaged as a `SmoothCurve K` for Alpöge's `LineHeightWith` statement. -/
 def projLineCurve (K : Type) [Field K] :
-    Alpoge.SharpMordellConjecture.Arithmetic.SmoothCurve K where
+    SharpMordell.SmoothCurve K where
   X := projLine K
   hom := projLineToSpec K
+
+/-- `ℙ¹_K` is an integral scheme (global form of `SharpMordell.SmoothCurve.isIntegral`). -/
+instance projLineCurve_isIntegral (K : Type) [Field K] : IsIntegral (projLineCurve K).X :=
+  (projLineCurve K).isIntegral
+
+/-- The function field `K(ℙ¹)` is a field. -/
+instance projLineCurve_field (K : Type) [Field K] : Field (projLineCurve K).field :=
+  inferInstanceAs (Field (projLine K).functionField)
+
+/-- The `K`-algebra structure on `K(ℙ¹)` given by the structure map (`SharpMordell.constants`). -/
+instance projLineCurve_algebra (K : Type) [Field K] : Algebra K (projLineCurve K).field :=
+  (SharpMordell.constants (projLineCurve K).hom).toAlgebra
 
 /-! ### Section 4: Polynomial Pairs on `ℙ¹`, Étale Reduction, and `line_diffHeight_bound` -/
 
@@ -1353,7 +1365,7 @@ lemma adjoin_stdCoord_eq_top (K : Type) [Field K] :
   exact div_mem (haeval_mem p) (haeval_mem q)
 
 lemma stdCoord_notMem_localRing_infty (K : Type) [Field K] :
-    stdCoord K ∉ Alpoge.SharpMordellConjecture.Arithmetic.SmoothCurve.localRing (inftyPoint K).centre := by
+    stdCoord K ∉ SharpMordell.localRing (inftyPoint K).centre := by
   let U₀ := Proj.basicOpen (P1Graded K) (MvPolynomial.X (0 : Fin 2))
   let U₁ := Proj.basicOpen (P1Graded K) (MvPolynomial.X (1 : Fin 2))
   let η := genericPoint (projLine K)
@@ -1501,7 +1513,7 @@ lemma mem_basicOpen_X0_iff_mem_range_chart0Map {K : Type} [Field K] (y : projLin
     exact chart0Map_mem_basicOpen_X0 K 𝔭
 
 lemma chart0Map_vanishesAt_iff (K : Type) [Field K] (𝔭 : PrimeSpectrum K[X]) (p : K[X]) :
-    Alpoge.SharpMordellConjecture.Arithmetic.SmoothCurve.VanishesAt
+    SharpMordell.VanishesAt
       (chart0Map K 𝔭) (Polynomial.aeval (stdCoord K) p) ↔ p ∈ 𝔭.asIdeal := by
   let U₀ := Proj.basicOpen (P1Graded K) (MvPolynomial.X (0 : Fin 2))
   have hU₀ : IsAffineOpen U₀ := Proj.isAffineOpen_basicOpen (P1Graded K) (MvPolynomial.X 0) (Xi_mem_deg1 K 0) one_pos
@@ -1516,7 +1528,7 @@ lemma chart0Map_vanishesAt_iff (K : Type) [Field K] (𝔭 : PrimeSpectrum K[X]) 
     haveI := functionField_isScalarTower (projLine K) U₀ ⟨y, hy0⟩
     exact (IsScalarTower.algebraMap_apply Γ(projLine K, U₀) ((projLine K).presheaf.stalk y)
       (projLine K).functionField s).symm
-  have hvan : Alpoge.SharpMordellConjecture.Arithmetic.SmoothCurve.VanishesAt y (Polynomial.aeval (stdCoord K) p) ↔
+  have hvan : SharpMordell.VanishesAt y (Polynomial.aeval (stdCoord K) p) ↔
       ((projLine K).presheaf.germ U₀ y hy0).hom s ∈ IsLocalRing.maximalIdeal ((projLine K).presheaf.stalk y) := by
     constructor
     · rintro ⟨a, ha_max, ha_eq⟩
@@ -1709,7 +1721,7 @@ lemma chart0Map_isClosed_singleton_of_irreducible (K : Type) [Field K] {q : K[X]
 
 /-- The `SmoothCurve.Pair K` associated to a monic polynomial `f : K[X]` on `ℙ¹_K`. -/
 def polyPair (K : Type) [Field K] (f : K[X]) (hf : f.Monic) :
-    Alpoge.SharpMordellConjecture.Arithmetic.SmoothCurve.Pair K where
+    SharpMordell.Pair K where
   C := projLineCurve K
   x := inftyPoint K
   Δ := (polyDivisorSet_finite K f hf).toFinset
@@ -1748,10 +1760,10 @@ def polyPair (K : Type) [Field K] (f : K[X]) (hf : f.Monic) :
 
 lemma polyPair_isPolynomial (K : Type) [Field K] (f : K[X]) (hf : f.Monic) (hsep : f.Separable) :
     (polyPair K f hf).IsPolynomial (stdCoord K) f := by
-  dsimp only [Alpoge.SharpMordellConjecture.Arithmetic.SmoothCurve.Pair.IsPolynomial, polyPair]
+  dsimp only [SharpMordell.Pair.IsPolynomial, polyPair]
   refine ⟨adjoin_stdCoord_eq_top K, stdCoord_notMem_localRing_infty K, hf, fun p => ?_⟩
   have hiff : (∀ y ∈ (polyDivisorSet_finite K f hf).toFinset,
-      Alpoge.SharpMordellConjecture.Arithmetic.SmoothCurve.VanishesAt y (Polynomial.aeval (stdCoord K) p)) ↔
+      SharpMordell.VanishesAt y (Polynomial.aeval (stdCoord K) p)) ↔
       ∀ 𝔭 : PrimeSpectrum K[X], f ∈ 𝔭.asIdeal → p ∈ 𝔭.asIdeal := by
     constructor
     · intro h 𝔭 hf_mem
@@ -1764,7 +1776,7 @@ lemma polyPair_isPolynomial (K : Type) [Field K] (f : K[X]) (hf : f.Monic) (hsep
       rw [Set.Finite.mem_toFinset] at hy
       obtain ⟨𝔭, hf_mem, hEq⟩ := hy
       have hy_eq : (y : projLine K) = chart0Map K 𝔭 := hEq.symm
-      change Alpoge.SharpMordellConjecture.Arithmetic.SmoothCurve.VanishesAt (y : projLine K) _
+      change SharpMordell.VanishesAt (y : projLine K) _
       rw [hy_eq]
       exact (chart0Map_vanishesAt_iff K 𝔭 p).mpr (h 𝔭 hf_mem)
   rw [hiff]
@@ -2180,8 +2192,8 @@ theorem polyPair_isGoodAt {K : Type} [Field K] (f : K[X]) (hf : f.Monic)
     (hg_cop : IsCoprime g g.derivative)
     (hg_eq : g.map O.subtype = f.comp (Polynomial.X - Polynomial.C t)) :
     (polyPair K f hf).IsGoodAt O := by
-  dsimp only [Alpoge.SharpMordellConjecture.Arithmetic.SmoothCurve.Pair.IsGoodAt,
-    Alpoge.SharpMordellConjecture.Arithmetic.SmoothCurve.HasEtaleReduction, polyPair]
+  dsimp only [SharpMordell.Pair.IsGoodAt,
+    SharpMordell.HasEtaleReduction, polyPair]
   let Q := O[X] ⧸ Ideal.span {g}
   let 𝒳 : Scheme.{0} := projLine O
   let Z : Scheme.{0} := Spec (.of Q) ⨿ Spec (.of O)
@@ -2443,9 +2455,11 @@ theorem polyPair_isGoodAt {K : Type} [Field K] (f : K[X]) (hf : f.Monic)
 /-! #### 4.4 Main Height Bridge Theorem (`line_diffHeight_bound`) -/
 
 /-- Height bound for roots of a monic separable polynomial `f : K[X]` with good reduction outside `S`,
-deduced from `Alpoge.SharpMordellConjecture.statement` (`LineHeightWith`). -/
+deduced from the explicit hypothesis `SharpMordell.SharpMordellLineHeight` (the `LineHeightWith`
+component of Alpöge's sharp Mordell theorem). -/
 theorem line_diffHeight_bound
     {K E : Type} [Field K] [NumberField K] [Field E] [NumberField E] [Algebra K E]
+    (hAlpoge : SharpMordell.SharpMordellLineHeight)
     {n s : ℕ} (hns : n ≤ s) (hKs : Module.finrank ℚ K ≤ s)
     (f : K[X]) (hf_monic : f.Monic) (hf_sep : f.Separable)
     (α : Fin n → E)
@@ -2454,10 +2468,10 @@ theorem line_diffHeight_bound
     (hgood : ∀ l ∉ S, ∃ (t : K) (g : (l.valuation K).valuationSubring[X]),
       g.Monic ∧ IsCoprime g g.derivative ∧
       g.map (l.valuation K).valuationSubring.subtype = f.comp (Polynomial.X - Polynomial.C t)) :
-    Alpoge.SharpMordellConjecture.Arithmetic.MilnorWood.diffHeight α / Module.finrank K E ≤
-      Alpoge.SharpMordellConjecture.Arithmetic.SmoothCurve.bound S
+    SharpMordell.diffHeight α / Module.finrank K E ≤
+      SharpMordell.bound S
         (1 + 1 / ((s : ℝ) + 1)) (1 + 1 / ((s : ℝ) + 1)) (ack 16 (s + 5)) := by
-  have hLH := (Alpoge.SharpMordellConjecture.statement.2.2.2.2.1.2.2.1 s).1 n hns
+  have hLH := hAlpoge s n hns
   refine hLH K E (polyPair K f hf_monic) (stdCoord K) f α S hKs
     (polyPair_isPolynomial K f hf_monic hf_sep) hf_split ?_
   intro l hl

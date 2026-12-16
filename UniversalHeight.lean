@@ -5,13 +5,12 @@ public import RingHelpers
 public import SmallSolutions
 public import CubicAlgebra
 public import ProjLineHeight
-public import Alpoge.SharpMordellConjecture
 
 /-! # UniversalHeight: Blaschke–Landau Inequality (Lemma 1.1) and Universal Height / Cubic-Hessian Caps (Theorem 1.3)
 
 Implements Section 1 (Blaschke–Landau height inequality and universal height / cubic-Hessian caps)
 using a single external theorem:
-`Alpoge.SharpMordellConjecture.statement` (`LineHeightWith`), accessed through `ProjLineHeight.line_diffHeight_bound`.
+the explicit hypothesis `SharpMordell.SharpMordellLineHeight` (`LineHeightWith`), accessed through `ProjLineHeight.line_diffHeight_bound`.
 
 ## Main Results
 - `landau_inequality`: Algebraic Blaschke–Landau height inequality (Lemma 1.1).
@@ -1139,7 +1138,7 @@ private lemma high_degree_good_reduction {K : Type} [Field K] [NumberField K]
 /-- Effective height bound for solutions to `F(x₀, y₀) = h` when `n ≥ 4` (Theorem 1.5).
 Uses `s = 4 * n`, giving the clean polynomial bound `max ‖ι x₀‖ ‖ι y₀‖ ≤ C_eff * X^3`. -/
 theorem high_degree_height_bound {K : Type} [Field K] [NumberField K]
-    (hK : IsQOrImaginaryQuadratic K) (ι : K →+* ℂ)
+    (hAlpoge : SharpMordell.SharpMordellLineHeight) (hK : IsQOrImaginaryQuadratic K) (ι : K →+* ℂ)
     {n : ℕ} (hn : 4 ≤ n) {h : 𝓞 K} (hh : h ≠ 0) :
     ∃ C_eff : ℝ, 1 ≤ C_eff ∧ ∀ (X : ℝ), 1 ≤ X →
       ∀ F ∈ formsSet ι n X, F 0 ≠ 0 → (formToPoly F).Separable →
@@ -1400,7 +1399,7 @@ theorem high_degree_height_bound {K : Type} [Field K] [NumberField K]
   obtain ⟨S, hS_not_dvd, hS_log_le⟩ := exists_bad_primes_finset hhz_ne
   have hgood := high_degree_good_reduction (by omega : 1 ≤ n) F h x₀ y₀ A_int B_int u₀ v₀ rfl rfl
     f rfl hf_monic hf_deg hf_discr S hS_not_dvd
-  have hheight_upper := line_diffHeight_bound hns hKs f hf_monic hf_sep β hf_split S hgood
+  have hheight_upper := line_diffHeight_bound hAlpoge hns hKs f hf_monic hf_sep β hf_split S hgood
   -- Step 6: Product-formula + Cramer–Mahler lower bound on `diffHeight β / [E : K]` (Equation 1.4).
   let Y : ℝ := max ‖ι (x₀ : K)‖ ‖ι (y₀ : K)‖
   by_cases hY_le : Y ≤ 2
@@ -1638,7 +1637,7 @@ theorem high_degree_height_bound {K : Type} [Field K] [NumberField K]
         (le_trans (le_of_lt hLarch_pos) (hv_bounds v).1) _) _)
   -- Take `Real.log` and divide by `N * [E : K]`:
   have hlog_step : (Module.finrank ℚ E : ℝ) * ((N : ℝ) * Real.log L_arch - Real.log R_arch) ≤
-      (N : ℝ) * Alpoge.SharpMordellConjecture.Arithmetic.MilnorWood.diffHeight β := by
+      (N : ℝ) * SharpMordell.diffHeight β := by
     have h1 := Real.log_le_log (by positivity) hmulH_pow
     rw [Real.log_pow, Real.log_div (by positivity) (ne_of_gt hRarch_pos), Real.log_pow,
       Real.log_pow] at h1
@@ -1650,15 +1649,15 @@ theorem high_degree_height_bound {K : Type} [Field K] [NumberField K]
     rw [Nat.cast_mul, Nat.cast_sub (by omega : 1 ≤ n), Nat.cast_one]
   have hN_real_pos : (0 : ℝ) < (N : ℝ) := by exact_mod_cast hN_pos
   have hdiffH_lower : (d : ℝ) * (Real.log L_arch - Real.log R_arch / (N : ℝ)) ≤
-      Alpoge.SharpMordellConjecture.Arithmetic.MilnorWood.diffHeight β / (Module.finrank K E : ℝ) := by
+      SharpMordell.diffHeight β / (Module.finrank K E : ℝ) := by
     rw [hfinrank_E, Nat.cast_mul] at hlog_step
     rw [le_div_iff₀ hfinrank_KE_pos]
     have hdiv := div_le_div_of_nonneg_right hlog_step (le_of_lt hN_real_pos)
     have hL : (d : ℝ) * (Module.finrank K E : ℝ) * ((N : ℝ) * Real.log L_arch - Real.log R_arch) / (N : ℝ) =
         (d : ℝ) * (Real.log L_arch - Real.log R_arch / (N : ℝ)) * (Module.finrank K E : ℝ) := by
       field_simp [ne_of_gt hN_real_pos]
-    have hR : (N : ℝ) * Alpoge.SharpMordellConjecture.Arithmetic.MilnorWood.diffHeight β / (N : ℝ) =
-        Alpoge.SharpMordellConjecture.Arithmetic.MilnorWood.diffHeight β :=
+    have hR : (N : ℝ) * SharpMordell.diffHeight β / (N : ℝ) =
+        SharpMordell.diffHeight β :=
       mul_div_cancel_left₀ _ (ne_of_gt hN_real_pos)
     linarith
   -- Step 7: Upper bound on `SmoothCurve.bound S a_s a_s (ack 16 (s + 5))`!
@@ -1669,9 +1668,9 @@ theorem high_degree_height_bound {K : Type} [Field K] [NumberField K]
       map_mul (algebraMap (𝓞 K) K) h (formDisc F)
     rw [hmul_coe, map_mul, norm_mul, Real.log_pow, Real.log_mul (ne_of_gt hh_pos) (ne_of_gt hD_pos)]
   have hbound_upper :
-      Alpoge.SharpMordellConjecture.Arithmetic.SmoothCurve.bound S a_s a_s (ack 16 (s + 5)) ≤
+      SharpMordell.bound S a_s a_s (ack 16 (s + 5)) ≤
         (d : ℝ) * (a_s * (Real.log ‖ι (h : K)‖ + Real.log D) + |B_K| / (d : ℝ)) := by
-    dsimp only [Alpoge.SharpMordellConjecture.Arithmetic.SmoothCurve.bound]
+    dsimp only [SharpMordell.bound]
     have h1 : a_s * ∑ l ∈ S, Real.log (Ideal.absNorm l.asIdeal : ℝ) ≤
         a_s * ((d : ℝ) * (Real.log ‖ι (h : K)‖ + Real.log D)) := by
       rw [← hS_norm_log]
@@ -1864,8 +1863,8 @@ private lemma cubic_hessian_cap_of_split
     (hS_log_le : ∑ l ∈ S, Real.log (Ideal.absNorm l.asIdeal : ℝ) ≤
       Real.log (Ideal.absNorm (Ideal.span ({h * discF} : Set (𝓞 K))) : ℝ))
     (hheight_upper :
-      Alpoge.SharpMordellConjecture.Arithmetic.MilnorWood.diffHeight β / Module.finrank K E ≤
-        Alpoge.SharpMordellConjecture.Arithmetic.SmoothCurve.bound S
+      SharpMordell.diffHeight β / Module.finrank K E ≤
+        SharpMordell.bound S
           (1 + 1 / ((60 : ℝ) + 1)) (1 + 1 / ((60 : ℝ) + 1)) (ack 16 (60 + 5))) :
     let d : ℕ := Module.finrank ℚ K
     let a_s : ℝ := 1 + 1 / ((60 : ℝ) + 1)
@@ -2017,7 +2016,7 @@ private lemma cubic_hessian_cap_of_split
       (pow_nonneg (Finset.prod_nonneg fun v _ => pow_nonneg
         (le_trans (le_of_lt hLarch_pos) (hv_bounds v).1) _) _)
   have hlog_step : (Module.finrank ℚ E : ℝ) * ((6 : ℝ) * Real.log L_arch - Real.log R_arch) ≤
-      (6 : ℝ) * Alpoge.SharpMordellConjecture.Arithmetic.MilnorWood.diffHeight β := by
+      (6 : ℝ) * SharpMordell.diffHeight β := by
     have h1 := Real.log_le_log (by positivity) hmulH_pow
     rw [Real.log_pow, Real.log_div (by positivity) (ne_of_gt hRarch_pos), Real.log_pow,
       Real.log_pow] at h1
@@ -2026,7 +2025,7 @@ private lemma cubic_hessian_cap_of_split
   have hfinrank_KE_pos : (0 : ℝ) < (Module.finrank K E : ℝ) := by
     exact_mod_cast Module.finrank_pos (R := K) (M := E)
   have hdiffH_lower : (d : ℝ) * (Real.log L_arch - Real.log R_arch / 6) ≤
-      Alpoge.SharpMordellConjecture.Arithmetic.MilnorWood.diffHeight β / (Module.finrank K E : ℝ) := by
+      SharpMordell.diffHeight β / (Module.finrank K E : ℝ) := by
     rw [hfinrank_E, Nat.cast_mul] at hlog_step
     rw [le_div_iff₀ hfinrank_KE_pos]
     linarith
@@ -2037,9 +2036,9 @@ private lemma cubic_hessian_cap_of_split
       map_mul (algebraMap (𝓞 K) K) h discF
     rw [hmul_coe, map_mul, norm_mul, Real.log_pow, Real.log_mul (ne_of_gt hh_pos) (ne_of_gt hD_pos)]
   have hbound_upper :
-      Alpoge.SharpMordellConjecture.Arithmetic.SmoothCurve.bound S a_s a_s (ack 16 (60 + 5)) ≤
+      SharpMordell.bound S a_s a_s (ack 16 (60 + 5)) ≤
         (d : ℝ) * (a_s * (Real.log ‖ι (h : K)‖ + Real.log D) + |B_K| / (d : ℝ)) := by
-    dsimp only [Alpoge.SharpMordellConjecture.Arithmetic.SmoothCurve.bound]
+    dsimp only [SharpMordell.bound]
     have h1 : a_s * ∑ l ∈ S, Real.log (Ideal.absNorm l.asIdeal : ℝ) ≤
         a_s * ((d : ℝ) * (Real.log ‖ι (h : K)‖ + Real.log D)) := by
       rw [← hS_norm_log]
@@ -2085,9 +2084,9 @@ for every `K = ℚ` or imaginary quadratic field and every nonzero `h ∈ 𝓞 K
 `C₃ ≥ 1` such that for every binary cubic `F : Fin 4 → 𝓞 K` with `cubicDisc F ≠ 0` and every
 `(x₀, y₀) ∈ (𝓞 K)²` with `F(x₀, y₀) = h`,
 `‖ι (4 * cubicHess F x₀ y₀)‖ ≤ C₃ * ‖ι (cubicDisc F)‖ ^ (12 / 5)`.
-Uses only `Alpoge.SharpMordellConjecture.statement` (no separate `abc` axiom). -/
+Uses only the explicit hypothesis `SharpMordell.SharpMordellLineHeight` (no `abc` input). -/
 theorem cubic_hessian_cap {K : Type} [Field K] [NumberField K]
-    (hK : IsQOrImaginaryQuadratic K) (ι : K →+* ℂ)
+    (hAlpoge : SharpMordell.SharpMordellLineHeight) (hK : IsQOrImaginaryQuadratic K) (ι : K →+* ℂ)
     {h : 𝓞 K} (hh : h ≠ 0) :
     ∃ C₃ : ℝ, 1 ≤ C₃ ∧ ∀ (F : Fin 4 → 𝓞 K), cubicDisc F ≠ 0 →
       ∀ x₀ y₀ : 𝓞 K, evalForm F x₀ y₀ = h →
@@ -2303,7 +2302,7 @@ theorem cubic_hessian_cap {K : Type} [Field K] [NumberField K]
   obtain ⟨S, hS_not_dvd, hS_log_le⟩ := exists_bad_primes_finset hhz_ne
   have hgood := cubic_good_reduction h discF (b 1) (b 2) (b 3)
     f rfl hf_monic hf_deg hf_discr S hS_not_dvd
-  have hheight_upper := line_diffHeight_bound hns hKs f hf_monic hf_sep β hf_split S hgood
+  have hheight_upper := line_diffHeight_bound hAlpoge hns hKs f hf_monic hf_sep β hf_split S hgood
   exact cubic_hessian_cap_of_split hK ι hh hdisc_ne β hβ_inj hhess_id hΔ_eq S hS_log_le hheight_upper
 
 /-! ### Section 6: Main Theorem for Degree `n ≥ 4` (`thue_conj_degree_ge_four`) -/
@@ -2314,7 +2313,7 @@ for `K = ℚ` or an imaginary quadratic field and any nonzero `h ∈ 𝓞 K`,
 Combines `high_degree_height_bound` (Theorem 1.3(1)) with the zero-ideal small-solution bound
 `SmallSolutions.small_solutions_bound` (Proposition 3.1). -/
 theorem thue_conj_degree_ge_four {K : Type} [Field K] [NumberField K]
-    (hK : IsQOrImaginaryQuadratic K) (ι : K →+* ℂ)
+    (hAlpoge : SharpMordell.SharpMordellLineHeight) (hK : IsQOrImaginaryQuadratic K) (ι : K →+* ℂ)
     {n : ℕ} (hn : 4 ≤ n) {h : 𝓞 K} (hh : h ≠ 0) :
     Tendsto
       (fun X : ℝ => (solubleCount ι n h X : ℝ) / (formsCount ι n X : ℝ))
@@ -2324,7 +2323,7 @@ theorem thue_conj_degree_ge_four {K : Type} [Field K] [NumberField K]
   have hd_pos : 0 < d := finrank_pos_of_isQOrIQ hK
   let ε : ℝ := (d : ℝ) / (2 * (3 * (n : ℝ) + 1))
   have hε_pos : 0 < ε := by positivity
-  obtain ⟨C_eff, hCeff_ge1, hheight⟩ := high_degree_height_bound hK ι hn hh
+  obtain ⟨C_eff, hCeff_ge1, hheight⟩ := high_degree_height_bound hAlpoge hK ι hn hh
   obtain ⟨C_sm, hCsm_pos, hsmall⟩ := small_solutions_bound hK ι (by omega : 3 ≤ n) hh hε_pos
   obtain ⟨c_low, hclow_pos, hclow⟩ := exists_formsCount_ge hK ι n
   have hCeff_pos : 0 < C_eff := lt_of_lt_of_le zero_lt_one hCeff_ge1

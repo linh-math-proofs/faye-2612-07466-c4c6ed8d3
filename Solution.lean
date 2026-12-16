@@ -6,42 +6,46 @@ public import UniversalHeight
 
 /-! # Solution: The 100% Conjecture for Thue Equations over `ℚ` and Imaginary Quadratic Fields
 
-Formalizes Corollary 1.1 (Conjecture 1.1 of B. Faye, `arXiv:2612.07466v1`) using a **single**
-external theorem: `Alpoge.SharpMordellConjecture.statement` (`LineHeightWith`).
+Formalizes Conjecture 1.1 of B. Faye (`arXiv:2612.07466v1`, Section 1.2) **conditionally on a
+single explicit hypothesis**: `SharpMordell.SharpMordellLineHeight`, the `LineHeightWith`
+component of Alpöge's sharp Mordell theorem (reproduced verbatim in `Defs.lean`). No custom
+axioms are used; the hypothesis is threaded as an ordinary argument through the two height
+theorems of the refactored proof.
 
-## Module Architecture
-- `RingHelpers`: Unique archimedean place, lattice packing, and box asymptotics for `ℱ_n(X)`.
-- `IdealCongruences`: Class-group representatives, Dirichlet–Minkowski approximation over `𝓞 K`,
+## Module Architecture (refactored proof ↦ Lean)
+- `RingHelpers`: unique archimedean place, lattice packing, and box asymptotics for `ℱ_n(X)`.
+- `IdealCongruences`: class-group representatives, Dirichlet–Minkowski approximation over `𝓞 K`,
   ideal counting, `ω(I)` / `τ_K(I)` bounds, and dyadic ideal sums.
-- `ProjLineHeight`: Scheme-theoretic `ℙ¹_K` bridge from `Alpoge.SharpMordellConjecture.statement`
-  (`LineHeightWith`) to `line_diffHeight_bound`.
-- `SmallSolutions`: Zero-ideal small- and medium-solution bounds (Proposition 3.1) and
+- `ProjLineHeight`: scheme-theoretic `ℙ¹_K` bridge from the `LineHeightWith` hypothesis to
+  `line_diffHeight_bound` (roots of a monic separable polynomial with good reduction outside `S`).
+- `SmallSolutions`: zero-ideal small- and medium-solution bounds (Proposition 3.1) and
   `nonsep_forms_count`.
-- `CubicAlgebra`, `CubicCusp`: Binary cubic invariants, Cayley's syzygy, uniform fiber bound,
-  unified local root bounds (Lemma 2.3), and Mordell quartic identities.
-- `UniversalHeight`: Blaschke–Landau height inequality (Lemma 1.1), universal height cap for
-  `n ≥ 4` (Theorem 1.3(1)), cubic-Hessian cap (Theorem 1.3(2)), and `thue_conj_degree_ge_four`.
+- `CubicAlgebra`, `CubicCusp`: binary cubic invariants, Cayley's syzygy, uniform fiber bound,
+  local root bounds (Lemma 2.3), and Mordell quartic identities.
+- `UniversalHeight`: Landau height inequality (Lemma 1.1), universal height cap for `n ≥ 4`
+  (Theorem 1.3(1)), cubic-Hessian cap (Theorem 1.3(2)), and `thue_conj_degree_ge_four`.
 - `CubicThue`: `𝓞 K` Chan–Koymans cusp bound (Theorem 2.4) and `thue_conj_degree_three`. -/
 
 @[expose] public section
 
 namespace Faye261207466
 
-/-- Conjecture 1.1 (`conj:100`) is true for all degrees `n ≥ 3` over `ℚ` and every imaginary
-quadratic field (of arbitrary class number `h_K ≥ 1`). -/
+/-- Conjecture 1.1 (`conj:100`) holds, under the explicit `LineHeightWith` hypothesis, for all
+degrees `n ≥ 3` over `ℚ` and every imaginary quadratic field (of arbitrary class number). -/
 def answer : Bool := true
 
-/-- Proof of Conjecture 1.1 (`ThueHundredPercentConjecture`) of B. Faye (`arXiv:2612.07466v1`),
-assembling the degree `n = 3` case (`CubicThue.thue_conj_degree_three`) and the degree `n ≥ 4`
-case (`UniversalHeight.thue_conj_degree_ge_four`). -/
-theorem main_target :
+/-- Conditional proof of Conjecture 1.1 (`ThueHundredPercentConjecture`) of B. Faye
+(`arXiv:2612.07466v1`): assuming `SharpMordell.SharpMordellLineHeight`, combine the degree
+`n = 3` case (`thue_conj_degree_three`) with the degree `n ≥ 4` case
+(`thue_conj_degree_ge_four`). -/
+theorem main_target (hAlpoge : SharpMordell.SharpMordellLineHeight) :
     if answer then ThueHundredPercentConjecture else ¬ ThueHundredPercentConjecture := by
   dsimp only [answer, ThueHundredPercentConjecture]
   simp only [↓reduceIte]
   intro K _ _ ι hK n hn h hh
   by_cases h3 : n = 3
   · subst h3
-    exact thue_conj_degree_three hK ι hh
-  · exact thue_conj_degree_ge_four hK ι (by omega) hh
+    exact thue_conj_degree_three hAlpoge hK ι hh
+  · exact thue_conj_degree_ge_four hAlpoge hK ι (by omega) hh
 
 end Faye261207466

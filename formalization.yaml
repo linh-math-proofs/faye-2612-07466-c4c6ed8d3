@@ -41,7 +41,9 @@ status:
   sorry_count: 0
   sorry_in_definitions: 0
   axioms:
-    - "Alpoge.SharpMordellConjecture.statement"
+    - "propext"
+    - "Classical.choice"
+    - "Quot.sound"
 
 automation:
   methods:
