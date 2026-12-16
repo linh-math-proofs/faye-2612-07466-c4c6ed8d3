@@ -1,8 +1,13 @@
 module
 
 public import CubicAlgebra
-public import CubicAbc
 public import IdealCongruences
+
+/-! # CubicCusp: Local Root Bounds (Lemma 2.3) and Mordell Quartic Invariants
+
+Establishes the bulk cusp count, the unified local root bounds over `𝓞 K` (Section 2,
+Lemma 2.3: fourth roots modulo `v²` and quadratic roots `3r² ≡ -s (mod w)`),
+and the Mordell quartic invariants `(r, w, s)` with local divisibility control. -/
 
 @[expose] public section
 

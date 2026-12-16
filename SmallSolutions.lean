@@ -4,811 +4,1261 @@ public import IdealCongruences
 public import Mathlib.Algebra.Polynomial.Derivative
 public import Mathlib.FieldTheory.Separable
 
+/-! # SmallSolutions: Zero-Ideal Small/Medium Solution Bounds (Proposition 3.1) and Non-Separable Forms
+
+Implements Section 3, Proposition 3.1 (zero-ideal small- and
+medium-solution bounds for arbitrary class number `h_K ≥ 1`) together with the elementary
+non-separable form count `nonsep_forms_count`.
+
+## Main Results
+- `zero_ideal_diff_factorization`: For any two forms `F₀, F` with `F₀(x₁, x₂) = F(x₁, x₂) = h`,
+  the difference `D = F - F₀` satisfies `h^n D(X, Y) = (x₂ X - x₁ Y) B(X, Y)` over `𝓞 K` with
+  `deg B ≤ n - 1` (requiring no class-number or ideal-factorization hypothesis).
+- `prop_3_1_small`: Proposition 3.1(1) — at most `O_{n, K, h}(R_*^{-d(n-2)} X^{dn})` forms
+  in `ℱ_n(X)` admit a solution with `R_* ≤ |x|_∞ ≤ R₀ := 2 n |h|^n X`.
+- `prop_3_1_medium`: Proposition 3.1(2) — at most `O_{n, K, h, ε}(X^d Y^d (X Y^n)^ε)` forms
+  in `ℱ_n(X)` admit a solution with `R₀ < |x|_∞ ≤ Y`.
+- `small_solutions_bound`: Combined bound for all solutions with `|x|_∞ ≤ Y`.
+- `nonsep_forms_count`: Bound `O_{n, K}(X^{dn})` on forms with `F 0 = 0` or `¬ (formToPoly F).Separable`. -/
+
 @[expose] public section
 
 namespace Faye261207466
 
-open scoped NumberField
+open scoped NumberField Polynomial
 open IsDedekindDomain UniqueFactorizationMonoid
 
-/-! ### Section 1: Lemma 1.1 (Ideal-Content Factorization) -/
+/-! ## Section 1: Algebraic Zero-Ideal Factorization -/
 
-/-- Prime ideal valuation `Multiset.count p (normalizedFactors I)`. -/
-private noncomputable def vpSmall {K : Type} [Field K] [NumberField K]
-    (p : Ideal (𝓞 K)) (I : Ideal (𝓞 K)) : ℕ :=
-  Multiset.count p (normalizedFactors I)
+/-- Homogenized evaluation `∑_{j=0}^m p_j a^{m-j} b^j` of a univariate polynomial `p` of degree `≤ m`. -/
+private def hEval {R : Type*} [CommRing R] (m : ℕ) (p : R[X]) (a b : R) : R :=
+  ∑ j ∈ Finset.range (m + 1), p.coeff j * a ^ (m - j) * b ^ j
 
-private lemma mem_span_of_vp_le {K : Type} [Field K] [NumberField K]
-    {a b : 𝓞 K} (hb : b ≠ 0)
-    (hle : ∀ p : Ideal (𝓞 K), p ∈ normalizedFactors (Ideal.span ({b} : Set (𝓞 K))) →
-      vpSmall p (Ideal.span ({b} : Set (𝓞 K))) ≤ vpSmall p (Ideal.span ({a} : Set (𝓞 K)))) :
-    ∃ c : 𝓞 K, b * c = a := by
-  by_cases ha : a = 0
-  · exact ⟨0, by simp [ha]⟩
-  have ha_sp : Ideal.span ({a} : Set (𝓞 K)) ≠ ⊥ := mt Ideal.span_singleton_eq_bot.mp ha
-  have hb_sp : Ideal.span ({b} : Set (𝓞 K)) ≠ ⊥ := mt Ideal.span_singleton_eq_bot.mp hb
-  have hdvd : Ideal.span ({b} : Set (𝓞 K)) ∣ Ideal.span ({a} : Set (𝓞 K)) := by
-    rw [dvd_iff_normalizedFactors_le_normalizedFactors hb_sp ha_sp, Multiset.le_iff_count]
-    intro p
-    by_cases hp : p ∈ normalizedFactors (Ideal.span ({b} : Set (𝓞 K)))
-    · exact hle p hp
-    · rw [Multiset.count_eq_zero.mpr hp]; exact Nat.zero_le _
-  have hmem : a ∈ Ideal.span ({b} : Set (𝓞 K)) :=
-    (Ideal.dvd_iff_le.mp hdvd) (Ideal.subset_span rfl)
-  rcases Ideal.mem_span_singleton.mp hmem with ⟨c, hc⟩
-  exact ⟨c, hc.symm⟩
+private lemma hEval_add {R : Type*} [CommRing R] (m : ℕ) (p q : R[X]) (a b : R) :
+    hEval m (p + q) a b = hEval m p a b + hEval m q a b := by
+  unfold hEval
+  rw [← Finset.sum_add_distrib]
+  refine Finset.sum_congr rfl fun j _ => ?_
+  rw [Polynomial.coeff_add]; ring
 
-private lemma le_vp_span_sum {K : Type} [Field K] [NumberField K]
-    {p : Ideal (𝓞 K)} (hp : Prime p) {ι : Type*} (s : Finset ι) (f : ι → 𝓞 K) (m : ℕ)
-    (h : ∀ i ∈ s, f i ∈ p ^ m) :
-    ∑ i ∈ s, f i ∈ p ^ m :=
-  Submodule.sum_mem _ h
+private lemma hEval_sum {R : Type*} [CommRing R] {ι : Type*} (s : Finset ι) (m : ℕ)
+    (f : ι → R[X]) (a b : R) :
+    hEval m (∑ i ∈ s, f i) a b = ∑ i ∈ s, hEval m (f i) a b := by
+  classical
+  induction s using Finset.induction with
+  | empty => simp [hEval]
+  | insert i s hi ih => rw [Finset.sum_insert hi, Finset.sum_insert hi, hEval_add, ih]
 
-private lemma mem_pow_iff_le_vpSmall {K : Type} [Field K] [NumberField K]
-    {p : Ideal (𝓞 K)} (hp : Prime p) {x : 𝓞 K} (hx : x ≠ 0) (m : ℕ) :
-    x ∈ p ^ m ↔ m ≤ vpSmall p (Ideal.span ({x} : Set (𝓞 K))) := by
-  have hx_sp : Ideal.span ({x} : Set (𝓞 K)) ≠ ⊥ := mt Ideal.span_singleton_eq_bot.mp hx
-  have hpm_ne : p ^ m ≠ ⊥ := pow_ne_zero m hp.ne_zero
-  have h1 : x ∈ p ^ m ↔ p ^ m ∣ Ideal.span ({x} : Set (𝓞 K)) := by
-    rw [Ideal.dvd_iff_le, Ideal.span_le, Set.singleton_subset_iff]; rfl
-  rw [h1, dvd_iff_normalizedFactors_le_normalizedFactors hpm_ne hx_sp,
-    normalizedFactors_pow, normalizedFactors_irreducible hp.irreducible,
-    associated_iff_eq.mp (normalize_associated p), Multiset.nsmul_singleton,
-    Multiset.le_iff_count]
-  constructor
-  · intro h
-    have hp1 := h p
-    rw [Multiset.count_replicate_self] at hp1
-    exact hp1
-  · intro hm q
-    by_cases hq : q = p
-    · rw [hq, Multiset.count_replicate_self]; exact hm
-    · rw [Multiset.count_replicate, if_neg (Ne.symm hq)]; exact Nat.zero_le _
+private lemma hEval_C_mul {R : Type*} [CommRing R] (m : ℕ) (r : R) (p : R[X]) (a b : R) :
+    hEval m (Polynomial.C r * p) a b = r * hEval m p a b := by
+  unfold hEval
+  rw [Finset.mul_sum]
+  refine Finset.sum_congr rfl fun j _ => ?_
+  rw [Polynomial.coeff_C_mul]; ring
 
-/-- Lemma 1.1: If `B(x₁, x₂) = 0` for a binary form `B` of degree `n ≥ 1` over `𝓞 K` and
-`(x₁, x₂) ≠ (0, 0)` with content ideal `d = span {x₁, x₂}`, then `B(X, Y) = (x₂ X - x₁ Y) E(X, Y)`
-with `E i * x₁ ∈ 𝓞 K` and `E i * x₂ ∈ 𝓞 K` for all `i : Fin n` (hence `E i ∈ d⁻¹`). -/
-lemma ideal_content_factorization {K : Type} [Field K] [NumberField K]
-    {n : ℕ} (hn : 1 ≤ n) (x₁ x₂ : 𝓞 K) (hx : x₁ ≠ 0 ∨ x₂ ≠ 0)
-    (B : Fin (n + 1) → 𝓞 K) (hzero : evalForm B x₁ x₂ = 0) :
-    ∃ E : Fin n → K,
-      (∀ i : Fin n, (∃ z₁ : 𝓞 K, (z₁ : K) = E i * (x₁ : K)) ∧
-                    (∃ z₂ : 𝓞 K, (z₂ : K) = E i * (x₂ : K))) ∧
-      (B 0 : K) = (x₂ : K) * E ⟨0, by omega⟩ ∧
+private lemma hEval_zero_deg {R : Type*} [CommRing R] (p : R[X]) (a b : R) :
+    hEval 0 p a b = p.coeff 0 := by
+  simp [hEval]
+
+private lemma hEval_one_linear {R : Type*} [CommRing R] (r s a b : R) :
+    hEval 1 (Polynomial.C r + Polynomial.C s * Polynomial.X) a b = r * a + s * b := by
+  unfold hEval
+  rw [Finset.sum_range_succ, Finset.sum_range_one]
+  simp only [Nat.sub_zero, pow_one, pow_zero, mul_one, Nat.sub_self, Polynomial.coeff_add,
+    Polynomial.coeff_C_zero, Polynomial.coeff_C_mul, Polynomial.coeff_X_zero, mul_zero, add_zero,
+    Polynomial.coeff_C_succ, Polynomial.coeff_X_one, zero_add]
+
+private lemma hEval_mul {R : Type*} [CommRing R] {m k : ℕ} {p q : R[X]}
+    (hp : p.natDegree ≤ m) (hq : q.natDegree ≤ k) (a b : R) :
+    hEval (m + k) (p * q) a b = hEval m p a b * hEval k q a b := by
+  unfold hEval
+  rw [Finset.sum_mul_sum]
+  -- Expand RHS as sum over `(i, j) ∈ range (m+1) ×ˢ range (k+1)` and group by `r = i + j`.
+  have hrhs : ∑ x ∈ Finset.range (m + 1) ×ˢ Finset.range (k + 1),
+      (p.coeff x.1 * a ^ (m - x.1) * b ^ x.1) * (q.coeff x.2 * a ^ (k - x.2) * b ^ x.2) =
+      ∑ r ∈ Finset.range (m + k + 1),
+        ∑ x ∈ (Finset.range (m + 1) ×ˢ Finset.range (k + 1)).filter (fun x => x.1 + x.2 = r),
+          (p.coeff x.1 * a ^ (m - x.1) * b ^ x.1) * (q.coeff x.2 * a ^ (k - x.2) * b ^ x.2) := by
+    rw [Finset.sum_fiberwise_of_maps_to]
+    intro x hx
+    rcases Finset.mem_product.mp hx with ⟨h1, h2⟩
+    rw [Finset.mem_range] at h1 h2 ⊢
+    omega
+  rw [← Finset.sum_product', hrhs]
+  refine Finset.sum_congr rfl fun r hr => ?_
+  rw [Polynomial.coeff_mul, Finset.sum_mul, Finset.sum_mul]
+  have hsub : (Finset.range (m + 1) ×ˢ Finset.range (k + 1)).filter (fun x => x.1 + x.2 = r) ⊆
+      Finset.antidiagonal r := by
+    intro x hx
+    rw [Finset.mem_filter] at hx
+    exact Finset.mem_antidiagonal.mpr hx.2
+  rw [← Finset.sum_subset hsub]
+  · refine Finset.sum_congr rfl fun x hx => ?_
+    rw [Finset.mem_filter, Finset.mem_product, Finset.mem_range, Finset.mem_range] at hx
+    have hpow_a : a ^ (m + k - r) = a ^ (m - x.1) * a ^ (k - x.2) := by
+      rw [← pow_add]; congr 1; omega
+    have hpow_b : b ^ r = b ^ x.1 * b ^ x.2 := by
+      rw [← pow_add]; congr 1; omega
+    rw [hpow_a, hpow_b]; ring
+  · intro x hx hnot
+    rw [Finset.mem_antidiagonal] at hx
+    by_cases h1 : x.1 ≤ m
+    · have h2 : k < x.2 := by
+        by_contra h2le; push Not at h2le
+        apply hnot
+        rw [Finset.mem_filter, Finset.mem_product, Finset.mem_range, Finset.mem_range]
+        exact ⟨⟨by omega, by omega⟩, hx⟩
+      have hq0 : q.coeff x.2 = 0 := Polynomial.coeff_eq_zero_of_natDegree_lt (lt_of_le_of_lt hq h2)
+      simp [hq0]
+    · push Not at h1
+      have hp0 : p.coeff x.1 = 0 := Polynomial.coeff_eq_zero_of_natDegree_lt (lt_of_le_of_lt hp h1)
+      simp [hp0]
+
+private lemma hEval_pow_linear {R : Type*} [CommRing R] (r s a b : R) (t : ℕ) :
+    hEval t ((Polynomial.C r + Polynomial.C s * Polynomial.X) ^ t) a b = (r * a + s * b) ^ t := by
+  induction t with
+  | zero => simp [hEval]
+  | succ t ih =>
+    have hdeg1 : (Polynomial.C r + Polynomial.C s * Polynomial.X).natDegree ≤ 1 := by
+      refine (Polynomial.natDegree_add_le _ _).trans (max_le (by simp) ?_)
+      exact (Polynomial.natDegree_C_mul_le _ _).trans Polynomial.natDegree_X_le
+    have hdegt : ((Polynomial.C r + Polynomial.C s * Polynomial.X) ^ t).natDegree ≤ t :=
+      (Polynomial.natDegree_pow_le).trans (by simpa using Nat.mul_le_mul_left t hdeg1)
+    rw [pow_succ, pow_succ, hEval_mul hdegt hdeg1, ih, hEval_one_linear]
+
+/-- Algebraic zero-ideal factorization (Section 3, Proposition 3.1):
+if `F₀(x₁, x₂) = F(x₁, x₂) = h` over any commutative ring `R`, then `h^n (F - F₀)` is divisible
+by `x₂ X - x₁ Y` in `R[X, Y]`, yielding coefficients `B : Fin n → R` with
+`x₂ B₀ = h^n c₀`, `x₂ B_i - x₁ B_{i-1} = h^n c_i`, and `-x₁ B_{n-1} = h^n c_n`. -/
+lemma zero_ideal_diff_factorization {R : Type*} [CommRing R] {n : ℕ} (hn : 1 ≤ n)
+    (x₁ x₂ h : R) (F₀ F : Fin (n + 1) → R)
+    (hF₀ : evalForm F₀ x₁ x₂ = h) (hF : evalForm F x₁ x₂ = h) :
+    let c : Fin (n + 1) → R := fun i => F i - F₀ i
+    ∃ B : Fin n → R,
+      x₂ * B ⟨0, by omega⟩ = h ^ n * c 0 ∧
       (∀ i : ℕ, (hi : 1 ≤ i) → (hin : i < n) →
-        (B ⟨i, by omega⟩ : K) = (x₂ : K) * E ⟨i, hin⟩ - (x₁ : K) * E ⟨i - 1, by omega⟩) ∧
-      (B ⟨n, Nat.lt_succ_self n⟩ : K) = -(x₁ : K) * E ⟨n - 1, by omega⟩ := by
-  classical
-  haveI : NeZero n := ⟨by omega⟩
-  by_cases hx2 : x₂ = 0
-  · have hx1 : x₁ ≠ 0 := hx.resolve_right (not_not.mpr hx2)
-    have hx1K : (x₁ : K) ≠ 0 := by exact_mod_cast hx1
-    have hB0 : B 0 = 0 := by
-      have h1 : evalForm B x₁ 0 = B 0 * x₁ ^ n := by
-        unfold evalForm
-        rw [Fin.sum_univ_succ]
-        simp only [Fin.val_zero, Nat.sub_zero, pow_zero, mul_one]
-        have htail : ∑ i : Fin n, B i.succ * x₁ ^ (n - i.succ.1) * (0 : 𝓞 K) ^ i.succ.1 = 0 := by
-          refine Finset.sum_eq_zero fun i _ => ?_
-          rw [Fin.val_succ, zero_pow (Nat.succ_ne_zero i.1), mul_zero]
-        rw [htail, add_zero]
-      rw [hx2, h1] at hzero
-      exact (mul_eq_zero.mp hzero).resolve_right (pow_ne_zero n hx1)
-    refine ⟨fun i => -(B ⟨i.1 + 1, by omega⟩ : K) / (x₁ : K), ?_, ?_, ?_, ?_⟩
-    · intro i
-      refine ⟨⟨-B ⟨i.1 + 1, by omega⟩, ?_⟩, ⟨0, by simp [hx2]⟩⟩
-      push_cast; field_simp [hx1K]
-    · simp [hx2, hB0]
-    · intro i hi hin
-      dsimp only
-      have hidx : (⟨i - 1 + 1, by omega⟩ : Fin (n + 1)) = ⟨i, by omega⟩ := Fin.ext (by dsimp only; omega)
-      rw [hx2, hidx]; field_simp [hx1K]; simp
-    · have hidx : (⟨n - 1 + 1, by omega⟩ : Fin (n + 1)) = ⟨n, Nat.lt_succ_self n⟩ := Fin.ext (by dsimp only; omega)
-      simp only [hidx]
-      field_simp [hx1K]
-  · by_cases hx1 : x₁ = 0
-    · have hx2K : (x₂ : K) ≠ 0 := by exact_mod_cast hx2
-      have hBn : B ⟨n, Nat.lt_succ_self n⟩ = 0 := by
-        have h1 : evalForm B 0 x₂ = B ⟨n, Nat.lt_succ_self n⟩ * x₂ ^ n := by
-          unfold evalForm
-          rw [Fin.sum_univ_castSucc]
-          have hhead : ∑ i : Fin n, B i.castSucc * (0 : 𝓞 K) ^ (n - i.castSucc.1) * x₂ ^ i.castSucc.1 = 0 := by
-            refine Finset.sum_eq_zero fun i _ => ?_
-            have hpos : n - i.castSucc.1 ≠ 0 := by have := i.2; simp; omega
-            rw [zero_pow hpos, mul_zero, zero_mul]
-          rw [hhead, zero_add]
-          simp [Fin.last]
-        rw [hx1, h1] at hzero
-        exact (mul_eq_zero.mp hzero).resolve_right (pow_ne_zero n hx2)
-      refine ⟨fun i => (B ⟨i.1, by omega⟩ : K) / (x₂ : K), ?_, ?_, ?_, ?_⟩
-      · intro i
-        refine ⟨⟨0, by simp [hx1]⟩, ⟨B ⟨i.1, by omega⟩, ?_⟩⟩
-        field_simp [hx2K]
-      · dsimp only; field_simp [hx2K]; rfl
-      · intro i hi hin
-        rw [hx1]; field_simp [hx2K]; simp
-      · simp [hx1, hBn]
-    · -- Main case: `x₁ ≠ 0` and `x₂ ≠ 0`
-      have hx1K : (x₁ : K) ≠ 0 := by exact_mod_cast hx1
-      have hx2K : (x₂ : K) ≠ 0 := by exact_mod_cast hx2
-      let numUp : Fin n → 𝓞 K := fun i =>
-        ∑ k ∈ Finset.range (i.1 + 1),
-          if hk : k < n + 1 then B ⟨k, hk⟩ * x₁ ^ (i.1 - k) * x₂ ^ k else 0
-      let numDn : Fin n → 𝓞 K := fun i =>
-        -(∑ k ∈ Finset.Ico (i.1 + 1) (n + 1),
-          if hk : k < n + 1 then B ⟨k, hk⟩ * x₁ ^ (n - k) * x₂ ^ (k - i.1 - 1) else 0)
-      let E : Fin n → K := fun i => (numUp i : K) / (x₂ : K) ^ (i.1 + 1)
-      -- Upward = Downward identity: `numUp i * x₁^(n - i) = numDn i * x₂^(i + 1)`
-      have hup_dn : ∀ i : Fin n, numUp i * x₁ ^ (n - i.1) = numDn i * x₂ ^ (i.1 + 1) := by
-        intro i
-        have hsum_eq : numUp i * x₁ ^ (n - i.1) + (-numDn i) * x₂ ^ (i.1 + 1) = evalForm B x₁ x₂ := by
-          dsimp only [numUp, numDn]
-          rw [neg_neg, Finset.sum_mul, Finset.sum_mul]
-          have h1 : (∑ k ∈ Finset.range (i.1 + 1),
-              (if hk : k < n + 1 then B ⟨k, hk⟩ * x₁ ^ (i.1 - k) * x₂ ^ k else 0) * x₁ ^ (n - i.1)) =
-              ∑ k ∈ Finset.range (i.1 + 1),
-                if hk : k < n + 1 then B ⟨k, hk⟩ * x₁ ^ (n - k) * x₂ ^ k else 0 := by
-            refine Finset.sum_congr rfl fun k hk => ?_
-            have hki : k ≤ i.1 := Nat.lt_succ_iff.mp (Finset.mem_range.mp hk)
-            have hkn : k < n + 1 := by omega
-            simp only [hkn, ↓reduceDIte]
-            have hpow : x₁ ^ (i.1 - k) * x₁ ^ (n - i.1) = x₁ ^ (n - k) := by
-              rw [← pow_add]; congr 1; omega
-            calc
-              B ⟨k, hkn⟩ * x₁ ^ (i.1 - k) * x₂ ^ k * x₁ ^ (n - i.1)
-                  = B ⟨k, hkn⟩ * (x₁ ^ (i.1 - k) * x₁ ^ (n - i.1)) * x₂ ^ k := by ring
-              _ = B ⟨k, hkn⟩ * x₁ ^ (n - k) * x₂ ^ k := by rw [hpow]
-          have h2 : (∑ k ∈ Finset.Ico (i.1 + 1) (n + 1),
-              (if hk : k < n + 1 then B ⟨k, hk⟩ * x₁ ^ (n - k) * x₂ ^ (k - i.1 - 1) else 0) * x₂ ^ (i.1 + 1)) =
-              ∑ k ∈ Finset.Ico (i.1 + 1) (n + 1),
-                if hk : k < n + 1 then B ⟨k, hk⟩ * x₁ ^ (n - k) * x₂ ^ k else 0 := by
-            refine Finset.sum_congr rfl fun k hk => ?_
-            have hki : i.1 + 1 ≤ k := (Finset.mem_Ico.mp hk).1
-            have hkn : k < n + 1 := (Finset.mem_Ico.mp hk).2
-            simp only [hkn, ↓reduceDIte]
-            rw [mul_assoc, ← pow_add, show k - i.1 - 1 + (i.1 + 1) = k by omega]
-          rw [h1, h2, ← Finset.sum_union (Finset.disjoint_left.mpr fun k hk1 hk2 => by
-            have := Finset.mem_range.mp hk1; have := (Finset.mem_Ico.mp hk2).1; omega)]
-          have hunion : Finset.range (i.1 + 1) ∪ Finset.Ico (i.1 + 1) (n + 1) = Finset.range (n + 1) := by
-            ext k; simp only [Finset.mem_union, Finset.mem_range, Finset.mem_Ico]; omega
-          rw [hunion, ← Fin.sum_univ_eq_sum_range (fun k : ℕ => if hk : k < n + 1 then B ⟨k, hk⟩ * x₁ ^ (n - k) * x₂ ^ k else 0) (n + 1)]
-          unfold evalForm
-          refine Finset.sum_congr rfl fun j _ => by simp [j.2]
-        rw [hzero] at hsum_eq
-        linear_combination hsum_eq
-      refine ⟨E, ?_, ?_, ?_, ?_⟩
-      · -- Show `E i * x₁ ∈ 𝓞 K` and `E i * x₂ ∈ 𝓞 K` via `mem_span_of_vp_le`!
-        intro i
-        have hdiv1 : ∃ z₁ : 𝓞 K, x₂ ^ (i.1 + 1) * z₁ = numUp i * x₁ := by
-          by_cases hnum0 : numUp i * x₁ = 0
-          · exact ⟨0, by simp [hnum0]⟩
-          refine mem_span_of_vp_le (pow_ne_zero (i.1 + 1) hx2) fun p hp => ?_
-          have hpr : Prime p := prime_of_normalized_factor p hp
-          set e1 := vpSmall p (Ideal.span ({x₁} : Set (𝓞 K)))
-          set e2 := vpSmall p (Ideal.span ({x₂} : Set (𝓞 K)))
-          have hx2_pow_vp : vpSmall p (Ideal.span ({x₂ ^ (i.1 + 1)} : Set (𝓞 K))) = (i.1 + 1) * e2 := by
-            unfold vpSmall
-            rw [← Ideal.span_singleton_pow, normalizedFactors_pow, Multiset.count_nsmul]; rfl
-          rw [hx2_pow_vp]
-          by_cases hle12 : e2 ≤ e1
-          · -- Upward: every term of `numUp i` lies in `p ^ (i.1 * e2)`, so `numUp i * x₁ ∈ p ^ ((i.1 + 1) * e2)`
-            have hnum_mem : numUp i ∈ p ^ (i.1 * e2) := by
-              refine le_vp_span_sum hpr _ _ _ fun k hk => ?_
-              have hki : k ≤ i.1 := Nat.lt_succ_iff.mp (Finset.mem_range.mp hk)
-              have hkn : k < n + 1 := by omega
-              simp only [hkn, ↓reduceDIte]
-              have hx1_m : x₁ ^ (i.1 - k) ∈ p ^ ((i.1 - k) * e2) := by
-                have h1 : x₁ ∈ p ^ e2 := (mem_pow_iff_le_vpSmall hpr hx1 e2).mpr hle12
-                rw [mul_comm, pow_mul]; exact Ideal.pow_mem_pow h1 (i.1 - k)
-              have hx2_m : x₂ ^ k ∈ p ^ (k * e2) := by
-                have h2 : x₂ ∈ p ^ e2 := (mem_pow_iff_le_vpSmall hpr hx2 e2).mpr le_rfl
-                rw [mul_comm, pow_mul]; exact Ideal.pow_mem_pow h2 k
-              have hprod : x₁ ^ (i.1 - k) * x₂ ^ k ∈ p ^ (i.1 * e2) := by
-                have : p ^ ((i.1 - k) * e2) * p ^ (k * e2) = p ^ (i.1 * e2) := by
-                  rw [← pow_add, ← add_mul, Nat.sub_add_cancel hki]
-                rw [← this]; exact Ideal.mul_mem_mul hx1_m hx2_m
-              rw [mul_assoc]
-              exact Ideal.mul_mem_left _ _ hprod
-            have hmul_mem : numUp i * x₁ ∈ p ^ ((i.1 + 1) * e2) := by
-              have hx1_m : x₁ ∈ p ^ e2 := (mem_pow_iff_le_vpSmall hpr hx1 e2).mpr hle12
-              have : p ^ (i.1 * e2) * p ^ e2 = p ^ ((i.1 + 1) * e2) := by
-                rw [← pow_add]; congr 1; ring
-              rw [← this]; exact Ideal.mul_mem_mul hnum_mem hx1_m
-            exact (mem_pow_iff_le_vpSmall hpr hnum0 _).mp hmul_mem
-          · -- Downward: `e1 < e2`, use `numUp i * x₁^(n - i) = numDn i * x₂^(i + 1)`
-            push Not at hle12
-            have hdn_mem : numDn i ∈ p ^ ((n - i.1 - 1) * e1) := by
-              refine Submodule.neg_mem _ (le_vp_span_sum hpr _ _ _ fun k hk => ?_)
-              have hki : i.1 + 1 ≤ k := (Finset.mem_Ico.mp hk).1
-              have hkn : k < n + 1 := (Finset.mem_Ico.mp hk).2
-              simp only [hkn, ↓reduceDIte]
-              have hx1_m : x₁ ^ (n - k) ∈ p ^ ((n - k) * e1) := by
-                have h1 : x₁ ∈ p ^ e1 := (mem_pow_iff_le_vpSmall hpr hx1 e1).mpr le_rfl
-                rw [mul_comm, pow_mul]; exact Ideal.pow_mem_pow h1 (n - k)
-              have hx2_m : x₂ ^ (k - i.1 - 1) ∈ p ^ ((k - i.1 - 1) * e1) := by
-                have h2 : x₂ ∈ p ^ e1 := (mem_pow_iff_le_vpSmall hpr hx2 e1).mpr (le_of_lt hle12)
-                rw [mul_comm, pow_mul]; exact Ideal.pow_mem_pow h2 (k - i.1 - 1)
-              have hprod : x₁ ^ (n - k) * x₂ ^ (k - i.1 - 1) ∈ p ^ ((n - i.1 - 1) * e1) := by
-                have hi2 := i.2
-                have : p ^ ((n - k) * e1) * p ^ ((k - i.1 - 1) * e1) = p ^ ((n - i.1 - 1) * e1) := by
-                  rw [← pow_add, ← add_mul]; congr 2; omega
-                rw [← this]; exact Ideal.mul_mem_mul hx1_m hx2_m
-              rw [mul_assoc]; exact Ideal.mul_mem_left _ _ hprod
-            have hrel : (numUp i * x₁) * x₁ ^ (n - i.1 - 1) = numDn i * x₂ ^ (i.1 + 1) := by
-              have hi2 := i.2
-              rw [mul_assoc, ← pow_succ', show n - i.1 - 1 + 1 = n - i.1 by omega]
-              exact hup_dn i
-            have hdn_ne : numDn i ≠ 0 := by
-              intro h0
-              rw [h0, zero_mul] at hrel
-              exact mul_ne_zero hnum0 (pow_ne_zero _ hx1) hrel
-            have hvp_dn : (n - i.1 - 1) * e1 ≤ vpSmall p (Ideal.span ({numDn i} : Set (𝓞 K))) :=
-              (mem_pow_iff_le_vpSmall hpr hdn_ne _).mp hdn_mem
-            have hvp_eq : vpSmall p (Ideal.span ({(numUp i * x₁) * x₁ ^ (n - i.1 - 1)} : Set (𝓞 K))) =
-                vpSmall p (Ideal.span ({numDn i * x₂ ^ (i.1 + 1)} : Set (𝓞 K))) := by
-              rw [hrel]
-            have hsp_lhs : Ideal.span ({(numUp i * x₁) * x₁ ^ (n - i.1 - 1)} : Set (𝓞 K)) =
-                Ideal.span ({numUp i * x₁} : Set (𝓞 K)) * Ideal.span ({x₁ ^ (n - i.1 - 1)} : Set (𝓞 K)) :=
-              (Ideal.span_singleton_mul_span_singleton _ _).symm
-            have hsp_rhs : Ideal.span ({numDn i * x₂ ^ (i.1 + 1)} : Set (𝓞 K)) =
-                Ideal.span ({numDn i} : Set (𝓞 K)) * Ideal.span ({x₂ ^ (i.1 + 1)} : Set (𝓞 K)) :=
-              (Ideal.span_singleton_mul_span_singleton _ _).symm
-            rw [hsp_lhs, hsp_rhs] at hvp_eq
-            have hsp_num : Ideal.span ({numUp i * x₁} : Set (𝓞 K)) ≠ ⊥ := mt Ideal.span_singleton_eq_bot.mp hnum0
-            have hsp_x1p : Ideal.span ({x₁ ^ (n - i.1 - 1)} : Set (𝓞 K)) ≠ ⊥ := mt Ideal.span_singleton_eq_bot.mp (pow_ne_zero _ hx1)
-            have hsp_dn : Ideal.span ({numDn i} : Set (𝓞 K)) ≠ ⊥ := mt Ideal.span_singleton_eq_bot.mp hdn_ne
-            have hsp_x2p : Ideal.span ({x₂ ^ (i.1 + 1)} : Set (𝓞 K)) ≠ ⊥ := mt Ideal.span_singleton_eq_bot.mp (pow_ne_zero _ hx2)
-            unfold vpSmall at hvp_eq ⊢
-            rw [normalizedFactors_mul hsp_num hsp_x1p,
-                normalizedFactors_mul hsp_dn hsp_x2p,
-                Multiset.count_add, Multiset.count_add,
-                ← Ideal.span_singleton_pow, ← Ideal.span_singleton_pow,
-                normalizedFactors_pow, normalizedFactors_pow,
-                Multiset.count_nsmul, Multiset.count_nsmul] at hvp_eq
-            change Multiset.count p (normalizedFactors (Ideal.span ({numUp i * x₁} : Set (𝓞 K)))) +
-                (n - i.1 - 1) * e1 =
-              vpSmall p (Ideal.span ({numDn i} : Set (𝓞 K))) + (i.1 + 1) * e2 at hvp_eq
-            omega
-        -- Similarly for `E i * x₂ = numUp i / x₂^i`!
-        have hdiv2 : ∃ z₂ : 𝓞 K, x₂ ^ i.1 * z₂ = numUp i := by
-          by_cases hnum0 : numUp i = 0
-          · exact ⟨0, by simp [hnum0]⟩
-          refine mem_span_of_vp_le (pow_ne_zero i.1 hx2) fun p hp => ?_
-          have hpr : Prime p := prime_of_normalized_factor p hp
-          set e1 := vpSmall p (Ideal.span ({x₁} : Set (𝓞 K)))
-          set e2 := vpSmall p (Ideal.span ({x₂} : Set (𝓞 K)))
-          have hx2_pow_vp : vpSmall p (Ideal.span ({x₂ ^ i.1} : Set (𝓞 K))) = i.1 * e2 := by
-            unfold vpSmall
-            rw [← Ideal.span_singleton_pow, normalizedFactors_pow, Multiset.count_nsmul]; rfl
-          rw [hx2_pow_vp]
-          by_cases hle12 : e2 ≤ e1
-          · have hnum_mem : numUp i ∈ p ^ (i.1 * e2) := by
-              refine le_vp_span_sum hpr _ _ _ fun k hk => ?_
-              have hki : k ≤ i.1 := Nat.lt_succ_iff.mp (Finset.mem_range.mp hk)
-              have hkn : k < n + 1 := by omega
-              simp only [hkn, ↓reduceDIte]
-              have hx1_m : x₁ ^ (i.1 - k) ∈ p ^ ((i.1 - k) * e2) := by
-                have h1 : x₁ ∈ p ^ e2 := (mem_pow_iff_le_vpSmall hpr hx1 e2).mpr hle12
-                rw [mul_comm, pow_mul]; exact Ideal.pow_mem_pow h1 (i.1 - k)
-              have hx2_m : x₂ ^ k ∈ p ^ (k * e2) := by
-                have h2 : x₂ ∈ p ^ e2 := (mem_pow_iff_le_vpSmall hpr hx2 e2).mpr le_rfl
-                rw [mul_comm, pow_mul]; exact Ideal.pow_mem_pow h2 k
-              have hprod : x₁ ^ (i.1 - k) * x₂ ^ k ∈ p ^ (i.1 * e2) := by
-                have : p ^ ((i.1 - k) * e2) * p ^ (k * e2) = p ^ (i.1 * e2) := by
-                  rw [← pow_add, ← add_mul, Nat.sub_add_cancel hki]
-                rw [← this]; exact Ideal.mul_mem_mul hx1_m hx2_m
-              rw [mul_assoc]; exact Ideal.mul_mem_left _ _ hprod
-            exact (mem_pow_iff_le_vpSmall hpr hnum0 _).mp hnum_mem
-          · push Not at hle12
-            have hdn_mem : numDn i ∈ p ^ ((n - i.1 - 1) * e1) := by
-              refine Submodule.neg_mem _ (le_vp_span_sum hpr _ _ _ fun k hk => ?_)
-              have hki : i.1 + 1 ≤ k := (Finset.mem_Ico.mp hk).1
-              have hkn : k < n + 1 := (Finset.mem_Ico.mp hk).2
-              simp only [hkn, ↓reduceDIte]
-              have hx1_m : x₁ ^ (n - k) ∈ p ^ ((n - k) * e1) := by
-                have h1 : x₁ ∈ p ^ e1 := (mem_pow_iff_le_vpSmall hpr hx1 e1).mpr le_rfl
-                rw [mul_comm, pow_mul]; exact Ideal.pow_mem_pow h1 (n - k)
-              have hx2_m : x₂ ^ (k - i.1 - 1) ∈ p ^ ((k - i.1 - 1) * e1) := by
-                have h2 : x₂ ∈ p ^ e1 := (mem_pow_iff_le_vpSmall hpr hx2 e1).mpr (le_of_lt hle12)
-                rw [mul_comm, pow_mul]; exact Ideal.pow_mem_pow h2 (k - i.1 - 1)
-              have hprod : x₁ ^ (n - k) * x₂ ^ (k - i.1 - 1) ∈ p ^ ((n - i.1 - 1) * e1) := by
-                have hi2 := i.2
-                have : p ^ ((n - k) * e1) * p ^ ((k - i.1 - 1) * e1) = p ^ ((n - i.1 - 1) * e1) := by
-                  rw [← pow_add, ← add_mul]; congr 2; omega
-                rw [← this]; exact Ideal.mul_mem_mul hx1_m hx2_m
-              rw [mul_assoc]; exact Ideal.mul_mem_left _ _ hprod
-            have hrel := hup_dn i
-            have hdn_ne : numDn i ≠ 0 := by
-              intro h0; rw [h0, zero_mul] at hrel
-              exact mul_ne_zero hnum0 (pow_ne_zero _ hx1) hrel
-            have hvp_dn : (n - i.1 - 1) * e1 ≤ vpSmall p (Ideal.span ({numDn i} : Set (𝓞 K))) :=
-              (mem_pow_iff_le_vpSmall hpr hdn_ne _).mp hdn_mem
-            have hvp_eq : vpSmall p (Ideal.span ({numUp i * x₁ ^ (n - i.1)} : Set (𝓞 K))) =
-                vpSmall p (Ideal.span ({numDn i * x₂ ^ (i.1 + 1)} : Set (𝓞 K))) := by
-              rw [hrel]
-            have hsp_lhs : Ideal.span ({numUp i * x₁ ^ (n - i.1)} : Set (𝓞 K)) =
-                Ideal.span ({numUp i} : Set (𝓞 K)) * Ideal.span ({x₁ ^ (n - i.1)} : Set (𝓞 K)) :=
-              (Ideal.span_singleton_mul_span_singleton _ _).symm
-            have hsp_rhs : Ideal.span ({numDn i * x₂ ^ (i.1 + 1)} : Set (𝓞 K)) =
-                Ideal.span ({numDn i} : Set (𝓞 K)) * Ideal.span ({x₂ ^ (i.1 + 1)} : Set (𝓞 K)) :=
-              (Ideal.span_singleton_mul_span_singleton _ _).symm
-            rw [hsp_lhs, hsp_rhs] at hvp_eq
-            have hsp_num : Ideal.span ({numUp i} : Set (𝓞 K)) ≠ ⊥ := mt Ideal.span_singleton_eq_bot.mp hnum0
-            have hsp_x1p : Ideal.span ({x₁ ^ (n - i.1)} : Set (𝓞 K)) ≠ ⊥ := mt Ideal.span_singleton_eq_bot.mp (pow_ne_zero _ hx1)
-            have hsp_dn : Ideal.span ({numDn i} : Set (𝓞 K)) ≠ ⊥ := mt Ideal.span_singleton_eq_bot.mp hdn_ne
-            have hsp_x2p : Ideal.span ({x₂ ^ (i.1 + 1)} : Set (𝓞 K)) ≠ ⊥ := mt Ideal.span_singleton_eq_bot.mp (pow_ne_zero _ hx2)
-            unfold vpSmall at hvp_eq ⊢
-            rw [normalizedFactors_mul hsp_num hsp_x1p,
-                normalizedFactors_mul hsp_dn hsp_x2p,
-                Multiset.count_add, Multiset.count_add,
-                ← Ideal.span_singleton_pow, ← Ideal.span_singleton_pow,
-                normalizedFactors_pow, normalizedFactors_pow,
-                Multiset.count_nsmul, Multiset.count_nsmul] at hvp_eq
-            have hi2 := i.2
-            have hsplit : (n - i.1) * e1 = (n - i.1 - 1) * e1 + e1 := by
-              conv_lhs => rw [show n - i.1 = (n - i.1 - 1) + 1 by omega]
-              rw [add_mul, one_mul]
-            change Multiset.count p (normalizedFactors (Ideal.span ({numUp i} : Set (𝓞 K)))) +
-                (n - i.1) * e1 =
-              vpSmall p (Ideal.span ({numDn i} : Set (𝓞 K))) + (i.1 + 1) * e2 at hvp_eq
-            rw [add_mul, one_mul] at hvp_eq
-            omega
-        rcases hdiv1 with ⟨z₁, hz₁⟩
-        rcases hdiv2 with ⟨z₂, hz₂⟩
-        refine ⟨⟨z₁, ?_⟩, ⟨z₂, ?_⟩⟩
-        · dsimp only [E]
-          have h1 : (x₂ : K) ^ (i.1 + 1) * (z₁ : K) = (numUp i : K) * (x₁ : K) := by exact_mod_cast hz₁
-          field_simp [hx2K]; linear_combination h1
-        · dsimp only [E]
-          have h2 : (x₂ : K) ^ i.1 * (z₂ : K) = (numUp i : K) := by exact_mod_cast hz₂
-          rw [pow_succ]; field_simp [hx2K]; linear_combination h2
-      · -- `B 0 = x₂ * E 0`
-        dsimp only [E, numUp]
-        simp only [zero_add, pow_one, Finset.range_one, Finset.sum_singleton,
-          Nat.sub_zero, pow_zero, mul_one, Nat.zero_lt_succ, ↓reduceDIte]
-        field_simp [hx2K]; rfl
-      · -- `B i = x₂ * E i - x₁ * E (i - 1)`
-        intro i hi hin
-        dsimp only [E]
-        have hrec : numUp ⟨i, hin⟩ = numUp ⟨i - 1, by omega⟩ * x₁ + B ⟨i, by omega⟩ * x₂ ^ i := by
-          dsimp only [numUp]
-          have hi1 : i + 1 = (i - 1 + 1) + 1 := by omega
-          rw [hi1, Finset.sum_range_succ, Finset.sum_mul]
-          congr 1
-          · refine Finset.sum_congr rfl fun k hk => ?_
-            have hki : k ≤ i - 1 := Nat.lt_succ_iff.mp (Finset.mem_range.mp hk)
-            have hkn : k < n + 1 := by omega
-            simp only [hkn, ↓reduceDIte]
-            have hpow : x₁ ^ (i - 1 - k) * x₁ = x₁ ^ (i - k) := by
-              rw [← pow_succ]; congr 1; omega
-            calc
-              B ⟨k, hkn⟩ * x₁ ^ (i - k) * x₂ ^ k
-                  = B ⟨k, hkn⟩ * (x₁ ^ (i - 1 - k) * x₁) * x₂ ^ k := by rw [hpow]
-              _ = B ⟨k, hkn⟩ * x₁ ^ (i - 1 - k) * x₂ ^ k * x₁ := by ring
-          · have hi0 : i - 1 + 1 = i := by omega
-            simp only [hi0, show i < n + 1 by omega, ↓reduceDIte, Nat.sub_self, pow_zero, mul_one]
-        have hrecK : (numUp ⟨i, hin⟩ : K) =
-            (numUp ⟨i - 1, by omega⟩ : K) * (x₁ : K) + (B ⟨i, by omega⟩ : K) * (x₂ : K) ^ i := by
-          exact_mod_cast hrec
-        have hi_eq : i - 1 + 1 = i := by omega
-        rw [hi_eq, hrecK]
-        field_simp [hx2K]
-        rw [pow_succ]; ring
-      · -- `B n = -x₁ * E (n - 1)`
-        dsimp only [E]
-        have hrel := hup_dn ⟨n - 1, by omega⟩
-        have hdn_last : numDn ⟨n - 1, by omega⟩ = -B ⟨n, Nat.lt_succ_self n⟩ := by
-          dsimp only [numDn]
-          have hIco : Finset.Ico (n - 1 + 1) (n + 1) = {n} := by
-            ext k; simp only [Finset.mem_Ico, Finset.mem_singleton]; omega
-          rw [hIco, Finset.sum_singleton]
-          simp only [Nat.lt_succ_self, ↓reduceDIte, Nat.sub_self, pow_zero, mul_one,
-            show n - (n - 1) - 1 = 0 by omega]
-        rw [hdn_last, show n - (n - 1) = 1 by omega, pow_one, show n - 1 + 1 = n by omega] at hrel
-        have hrelK : (numUp ⟨n - 1, by omega⟩ : K) * (x₁ : K) =
-            -(B ⟨n, Nat.lt_succ_self n⟩ : K) * (x₂ : K) ^ n := by exact_mod_cast hrel
-        rw [show n - 1 + 1 = n by omega]
-        field_simp [hx2K]
-        linear_combination hrelK
-
-/-! ### Section 2: Lemma 1.2 (Lattice Bound for Fixed Content Ideal) -/
-
-/-- Lemma 1.2: For a nonzero `(x₁, x₂) ∈ (𝓞 K)²` with content ideal `d_id = span {x₁, x₂}` and
-size `R = max ‖ι x₁‖ ‖ι x₂‖`, the number of `F ∈ formsSet ι n X` with `F(x₁, x₂) = c` is at most
-`(4 * n * N(d_id)^(1/d) * X / R + 1)^(d * n)`, and at most `1` whenever `R > 2 * n * N(d_id)^(1/d) * X`. -/
-lemma lattice_bound_content_ideal {K : Type} [Field K] [NumberField K]
-    (hK : IsQOrImaginaryQuadratic K) (ι : K →+* ℂ)
-    {n : ℕ} (hn : 1 ≤ n) (x₁ x₂ : 𝓞 K) (hx : x₁ ≠ 0 ∨ x₂ ≠ 0)
-    (c : 𝓞 K) {X : ℝ} (hX : 0 ≤ X) :
-    let d_id := Ideal.span ({x₁, x₂} : Set (𝓞 K))
-    let R := max ‖ι (x₁ : K)‖ ‖ι (x₂ : K)‖
-    let d := Module.finrank ℚ K
-    let lam := (Ideal.absNorm d_id : ℝ) ^ (-((1 : ℝ) / (d : ℝ)))
-    let S := {F ∈ formsSet ι n X | evalForm F x₁ x₂ = c}
-    S.Finite ∧
-    (S.ncard : ℝ) ≤ (4 * (n : ℝ) * (Ideal.absNorm d_id : ℝ) ^ ((1 : ℝ) / (d : ℝ)) * X / R + 1) ^ (d * n) ∧
-    (2 * (n : ℝ) * (Ideal.absNorm d_id : ℝ) ^ ((1 : ℝ) / (d : ℝ)) * X < R → S.ncard ≤ 1) := by
-  classical
-  intro d_id R d lam S
-  haveI : NeZero n := ⟨by omega⟩
-  have hS_fin : S.Finite := (formsSet_finite hK ι n X).subset (fun _ h => h.1)
-  have hd_pos := finrank_pos_of_isQOrIQ hK
-  have hd_pos_r : (0 : ℝ) < (d : ℝ) := by exact_mod_cast hd_pos
-  have hd_id_ne : d_id ≠ ⊥ := by
-    intro hbot
-    rcases hx with h1 | h2
-    · exact h1 (Ideal.mem_bot.mp (hbot ▸ Ideal.subset_span (Set.mem_insert _ _)))
-    · exact h2 (Ideal.mem_bot.mp (hbot ▸ Ideal.subset_span (Set.mem_insert_of_mem _ rfl)))
-  have hNd_pos : 0 < (Ideal.absNorm d_id : ℝ) := by
-    exact_mod_cast Nat.pos_of_ne_zero (mt Ideal.absNorm_eq_zero_iff.mp hd_id_ne)
-  have hR_pos : 0 < R := by
-    rcases hx with h1 | h2
-    · exact lt_of_lt_of_le (lt_of_lt_of_le zero_lt_one (one_le_norm_of_ne_zero hK ι h1)) (le_max_left _ _)
-    · exact lt_of_lt_of_le (lt_of_lt_of_le zero_lt_one (one_le_norm_of_ne_zero hK ι h2)) (le_max_right _ _)
-  have hlam_pos : 0 < lam := Real.rpow_pos_of_pos hNd_pos _
-  -- Separation property for elements `z ∈ K` with `z * x₁ ∈ 𝓞 K` and `z * x₂ ∈ 𝓞 K`:
-  -- if `z ≠ 0`, then `‖ι z‖ ≥ N(d_id)^(-1/d) = lam`!
-  have hsep_inv : ∀ z : K, z ≠ 0 →
-      (∃ z₁ : 𝓞 K, (z₁ : K) = z * (x₁ : K)) →
-      (∃ z₂ : 𝓞 K, (z₂ : K) = z * (x₂ : K)) →
-      lam ≤ ‖ι z‖ := by
-    intro z hz ⟨z₁, hz1⟩ ⟨z₂, hz2⟩
-    -- Write `z = a / b` with `a, b ∈ 𝓞 K`, `b ≠ 0`. Then `a * x₁ ∈ span {b}` and `a * x₂ ∈ span {b}`,
-    -- so `span {a} * d_id ≤ span {b}`, hence `N(b) ∣ N(a) * N(d_id)`, so `N(a) * N(d_id) ≥ N(b)`,
-    -- i.e. `‖ι z‖^d * N(d_id) ≥ 1`, hence `‖ι z‖ ≥ N(d_id)^(-1/d)`!
-    obtain ⟨a, b, hb_mem, hfrac⟩ := IsFractionRing.div_surjective (A := 𝓞 K) z
-    have hb_ne : (b : 𝓞 K) ≠ 0 := nonZeroDivisors.ne_zero hb_mem
-    have hbK : ((b : 𝓞 K) : K) ≠ 0 := by exact_mod_cast hb_ne
-    have ha_ne : a ≠ 0 := by
-      intro h0; apply hz; rw [← hfrac, h0]; simp
-    have hmul_le : Ideal.span ({a} : Set (𝓞 K)) * d_id ≤ Ideal.span ({(b : 𝓞 K)} : Set (𝓞 K)) := by
-      have hsp_mul : Ideal.span ({a} : Set (𝓞 K)) * Ideal.span ({x₁, x₂} : Set (𝓞 K)) =
-          Ideal.span ({a * x₁, a * x₂} : Set (𝓞 K)) := by
-        rw [Ideal.span_mul_span]; congr 1; ext t; simp [Set.mem_mul]
-      rw [show d_id = Ideal.span ({x₁, x₂} : Set (𝓞 K)) from rfl, hsp_mul, Ideal.span_le]
-      intro t ht; rcases ht with rfl | rfl
-      · rw [SetLike.mem_coe, Ideal.mem_span_singleton]
-        refine ⟨z₁, ?_⟩
-        apply Subtype.ext
-        have h1 : (z₁ : K) = ((a : K) / ((b : 𝓞 K) : K)) * (x₁ : K) := by rw [hfrac]; exact hz1
-        have h2 : (a : K) * (x₁ : K) = ((b : 𝓞 K) : K) * (z₁ : K) := by
-          field_simp [hbK] at h1; linear_combination -h1
-        change ((a * x₁ : 𝓞 K) : K) = (((b : 𝓞 K) * z₁ : 𝓞 K) : K)
-        push_cast; exact h2
-      · rw [SetLike.mem_coe, Ideal.mem_span_singleton]
-        refine ⟨z₂, ?_⟩
-        apply Subtype.ext
-        have h1 : (z₂ : K) = ((a : K) / ((b : 𝓞 K) : K)) * (x₂ : K) := by rw [hfrac]; exact hz2
-        have h2 : (a : K) * (x₂ : K) = ((b : 𝓞 K) : K) * (z₂ : K) := by
-          field_simp [hbK] at h1; linear_combination -h1
-        change ((a * x₂ : 𝓞 K) : K) = (((b : 𝓞 K) * z₂ : 𝓞 K) : K)
-        push_cast; exact h2
-    rcases Ideal.dvd_iff_le.mpr hmul_le with ⟨J, hJ⟩
-    have ha_sp : Ideal.span ({a} : Set (𝓞 K)) ≠ ⊥ := mt Ideal.span_singleton_eq_bot.mp ha_ne
-    have hndvd : Ideal.absNorm (Ideal.span ({(b : 𝓞 K)} : Set (𝓞 K))) ∣
-        Ideal.absNorm (Ideal.span ({a} : Set (𝓞 K)) * d_id) := ⟨Ideal.absNorm J, by rw [hJ, map_mul]⟩
-    have hpos_prod : 0 < Ideal.absNorm (Ideal.span ({a} : Set (𝓞 K)) * d_id) :=
-      Nat.pos_of_ne_zero (mt Ideal.absNorm_eq_zero_iff.mp (mul_ne_zero ha_sp hd_id_ne))
-    have hle_n : Ideal.absNorm (Ideal.span ({(b : 𝓞 K)} : Set (𝓞 K))) ≤
-        Ideal.absNorm (Ideal.span ({a} : Set (𝓞 K))) * Ideal.absNorm d_id := by
-      simpa only [map_mul] using Nat.le_of_dvd hpos_prod hndvd
-    have hpow_ge : 1 ≤ ‖ι z‖ ^ d * (Ideal.absNorm d_id : ℝ) := by
-      have hz_eq : ι z = ι (a : K) / ι ((b : 𝓞 K) : K) := by rw [← hfrac, map_div₀]
-      rw [hz_eq, norm_div, div_pow,
-        norm_pow_finrank_eq_absNorm_span hK ι a,
-        norm_pow_finrank_eq_absNorm_span hK ι (b : 𝓞 K)]
-      have hNb_pos : 0 < (Ideal.absNorm (Ideal.span ({(b : 𝓞 K)} : Set (𝓞 K))) : ℝ) := by
-        exact_mod_cast Nat.pos_of_ne_zero (mt Ideal.absNorm_eq_zero_iff.mp (mt Ideal.span_singleton_eq_bot.mp hb_ne))
-      rw [div_mul_eq_mul_div, one_le_div hNb_pos]
-      exact_mod_cast hle_n
-    have hpow_ge2 : (Ideal.absNorm d_id : ℝ)⁻¹ ≤ ‖ι z‖ ^ d := by
-      rw [inv_le_iff_one_le_mul₀' hNd_pos]; linarith
-    have hr := Real.rpow_le_rpow (inv_nonneg.mpr (le_of_lt hNd_pos)) hpow_ge2 (by positivity : (0 : ℝ) ≤ 1 / (d : ℝ))
-    rw [← Real.rpow_natCast ‖ι z‖ d, ← Real.rpow_mul (norm_nonneg _),
-      mul_one_div_cancel (ne_of_gt hd_pos_r), Real.rpow_one,
-      Real.inv_rpow (le_of_lt hNd_pos), ← Real.rpow_neg (le_of_lt hNd_pos)] at hr
-    exact hr
-  refine ⟨hS_fin, ?_, ?_⟩
-  · by_cases hne : S.Nonempty
-    · rcases hne with ⟨F₀, hF₀⟩
-      -- Map each `F ∈ S` to its quotient tuple `E : Fin n → K` from Lemma 1.1 applied to `F - F₀`
-      have hfac : ∀ F : ↥S, ∃ E : Fin n → K,
-          (∀ i : Fin n, (∃ z₁ : 𝓞 K, (z₁ : K) = E i * (x₁ : K)) ∧
-                        (∃ z₂ : 𝓞 K, (z₂ : K) = E i * (x₂ : K))) ∧
-          (∀ i : Fin n, ‖ι (E i)‖ ≤ 2 * (n : ℝ) * X / R) ∧
-          ((F.1 0 - F₀ 0 : 𝓞 K) : K) = (x₂ : K) * E ⟨0, by omega⟩ ∧
-          (∀ i : ℕ, (hi : 1 ≤ i) → (hin : i < n) →
-            ((F.1 ⟨i, by omega⟩ - F₀ ⟨i, by omega⟩ : 𝓞 K) : K) =
-              (x₂ : K) * E ⟨i, hin⟩ - (x₁ : K) * E ⟨i - 1, by omega⟩) ∧
-          ((F.1 ⟨n, Nat.lt_succ_self n⟩ - F₀ ⟨n, Nat.lt_succ_self n⟩ : 𝓞 K) : K) =
-            -(x₁ : K) * E ⟨n - 1, by omega⟩ := by
-        intro ⟨F, hF⟩
-        let B : Fin (n + 1) → 𝓞 K := fun i => F i - F₀ i
-        have hB_zero : evalForm B x₁ x₂ = 0 := by
-          have hsub : evalForm B x₁ x₂ = evalForm F x₁ x₂ - evalForm F₀ x₁ x₂ := by
-            unfold evalForm B
-            rw [← Finset.sum_sub_distrib]
-            refine Finset.sum_congr rfl fun i _ => by ring
-          rw [hsub, hF.2, hF₀.2, sub_self]
-        obtain ⟨E, hE_int, hE0, hEi, hEn⟩ := ideal_content_factorization hn x₁ x₂ hx B hB_zero
-        have hB_norm : ∀ i : Fin (n + 1), ‖ι (B i : K)‖ ≤ 2 * X := fun i => by
-          have h1 : ‖ι (F i : K)‖ ≤ X := (Finset.le_sup' (f := fun j : Fin (n + 1) => ‖ι (F j : K)‖) (Finset.mem_univ i)).trans hF.1
-          have h2 : ‖ι (F₀ i : K)‖ ≤ X := (Finset.le_sup' (f := fun j : Fin (n + 1) => ‖ι (F₀ j : K)‖) (Finset.mem_univ i)).trans hF₀.1
-          calc
-            ‖ι (B i : K)‖ = ‖ι (F i : K) - ι (F₀ i : K)‖ := by simp [B, map_sub]
-            _ ≤ ‖ι (F i : K)‖ + ‖ι (F₀ i : K)‖ := norm_sub_le _ _
-            _ ≤ 2 * X := by linarith
-        have hE_norm : ∀ i : Fin n, ‖ι (E i)‖ ≤ 2 * (n : ℝ) * X / R := by
-          by_cases h2ge1 : ‖ι (x₁ : K)‖ ≤ ‖ι (x₂ : K)‖
-          · have hR_eq : R = ‖ι (x₂ : K)‖ := max_eq_right h2ge1
-            have hstep : ∀ k : ℕ, (hk : k < n) → ‖ι (E ⟨k, hk⟩)‖ ≤ 2 * ((k + 1 : ℕ) : ℝ) * X / R := by
-              intro k
-              induction k with
-              | zero =>
-                intro hk
-                have h0 : ‖ι (x₂ : K)‖ * ‖ι (E ⟨0, hk⟩)‖ = ‖ι (B 0 : K)‖ := by
-                  rw [← norm_mul, ← map_mul, ← hE0]
-                rw [le_div_iff₀ hR_pos, hR_eq, mul_comm]
-                calc
-                  ‖ι (x₂ : K)‖ * ‖ι (E ⟨0, hk⟩)‖ = ‖ι (B 0 : K)‖ := h0
-                  _ ≤ 2 * X := hB_norm 0
-                  _ = 2 * ((0 + 1 : ℕ) : ℝ) * X := by norm_num
-              | succ m ih =>
-                intro hk
-                have hrec := hEi (m + 1) (by omega) hk
-                have hidx : (⟨m + 1 - 1, by omega⟩ : Fin n) = ⟨m, by omega⟩ := Fin.ext (by dsimp only; omega)
-                rw [hidx] at hrec
-                have h1 : (x₂ : K) * E ⟨m + 1, hk⟩ = (B ⟨m + 1, by omega⟩ : K) + (x₁ : K) * E ⟨m, by omega⟩ := by
-                  dsimp only [B]; linear_combination -hrec
-                have hnorm_eq : R * ‖ι (E ⟨m + 1, hk⟩)‖ ≤ 2 * X + R * ‖ι (E ⟨m, by omega⟩)‖ := by
-                  rw [hR_eq, ← norm_mul, ← map_mul, h1, map_add, map_mul]
-                  have htri := norm_add_le (ι (B ⟨m + 1, by omega⟩ : K)) (ι (x₁ : K) * ι (E ⟨m, by omega⟩))
-                  rw [norm_mul] at htri
-                  have hmul := mul_le_mul_of_nonneg_right h2ge1 (norm_nonneg (ι (E ⟨m, by omega⟩)))
-                  linarith [hB_norm ⟨m + 1, by omega⟩]
-                have hih : R * ‖ι (E ⟨m, by omega⟩)‖ ≤ 2 * ((m + 1 : ℕ) : ℝ) * X := by
-                  rw [mul_comm]; exact (le_div_iff₀ hR_pos).mp (ih (by omega))
-                rw [le_div_iff₀ hR_pos, mul_comm]
-                push_cast at hih ⊢
-                linarith
-            intro i
-            refine (hstep i.1 i.2).trans (div_le_div_of_nonneg_right ?_ (le_of_lt hR_pos))
-            have hi_le : ((i.1 + 1 : ℕ) : ℝ) ≤ (n : ℝ) := by exact_mod_cast i.2
-            nlinarith
-          · push Not at h2ge1
-            have hR_eq : R = ‖ι (x₁ : K)‖ := max_eq_left (le_of_lt h2ge1)
-            have hstep : ∀ k : ℕ, (hk : k < n) → ‖ι (E ⟨n - 1 - k, by omega⟩)‖ ≤ 2 * ((k + 1 : ℕ) : ℝ) * X / R := by
-              intro k
-              induction k with
-              | zero =>
-                intro hk
-                have hidx0 : (⟨n - 1 - 0, by omega⟩ : Fin n) = ⟨n - 1, by omega⟩ := Fin.ext (by dsimp only; omega)
-                have h0 : ‖ι (x₁ : K)‖ * ‖ι (E ⟨n - 1 - 0, by omega⟩)‖ = ‖ι (B ⟨n, Nat.lt_succ_self n⟩ : K)‖ := by
-                  rw [hidx0, ← norm_mul, ← map_mul,
-                    show (x₁ : K) * E ⟨n - 1, by omega⟩ = -(B ⟨n, Nat.lt_succ_self n⟩ : K) by dsimp only [B]; linear_combination hEn,
-                    map_neg, norm_neg]
-                rw [le_div_iff₀ hR_pos, hR_eq, mul_comm]
-                calc
-                  ‖ι (x₁ : K)‖ * ‖ι (E ⟨n - 1 - 0, by omega⟩)‖ = ‖ι (B ⟨n, Nat.lt_succ_self n⟩ : K)‖ := h0
-                  _ ≤ 2 * X := hB_norm ⟨n, Nat.lt_succ_self n⟩
-                  _ = 2 * ((0 + 1 : ℕ) : ℝ) * X := by norm_num
-              | succ m ih =>
-                intro hk
-                have hrec := hEi (n - 1 - m) (by omega) (by omega)
-                have hidx1 : (⟨n - 1 - m - 1, by omega⟩ : Fin n) = ⟨n - 1 - (m + 1), by omega⟩ := Fin.ext (by dsimp only; omega)
-                rw [hidx1] at hrec
-                have h1 : (x₁ : K) * E ⟨n - 1 - (m + 1), by omega⟩ =
-                    (x₂ : K) * E ⟨n - 1 - m, by omega⟩ - (B ⟨n - 1 - m, by omega⟩ : K) := by
-                  dsimp only [B]; linear_combination hrec
-                have hnorm_eq : R * ‖ι (E ⟨n - 1 - (m + 1), by omega⟩)‖ ≤
-                    2 * X + R * ‖ι (E ⟨n - 1 - m, by omega⟩)‖ := by
-                  rw [hR_eq, ← norm_mul, ← map_mul, h1, map_sub, map_mul]
-                  have htri := norm_sub_le (ι (x₂ : K) * ι (E ⟨n - 1 - m, by omega⟩)) (ι (B ⟨n - 1 - m, by omega⟩ : K))
-                  rw [norm_mul] at htri
-                  have hmul := mul_le_mul_of_nonneg_right (le_of_lt h2ge1) (norm_nonneg (ι (E ⟨n - 1 - m, by omega⟩)))
-                  linarith [hB_norm ⟨n - 1 - m, by omega⟩]
-                have hih : R * ‖ι (E ⟨n - 1 - m, by omega⟩)‖ ≤ 2 * ((m + 1 : ℕ) : ℝ) * X := by
-                  rw [mul_comm]; exact (le_div_iff₀ hR_pos).mp (ih (by omega))
-                rw [le_div_iff₀ hR_pos, mul_comm]
-                push_cast at hih ⊢
-                linarith
-            intro i
-            have hi2 := i.2
-            have hi_eq : (⟨n - 1 - (n - 1 - i.1), by omega⟩ : Fin n) = i := Fin.ext (by dsimp only; omega)
-            have hbd := hstep (n - 1 - i.1) (by omega)
-            rw [hi_eq] at hbd
-            refine hbd.trans (div_le_div_of_nonneg_right ?_ (le_of_lt hR_pos))
-            have hi_le : ((n - 1 - i.1 + 1 : ℕ) : ℝ) ≤ (n : ℝ) := by exact_mod_cast (show n - 1 - i.1 + 1 ≤ n by omega)
-            nlinarith
-        exact ⟨E, hE_int, hE_norm, hE0, hEi, hEn⟩
-      choose Eof hE_int hE_norm hE0 hEi hEn using hfac
-      have hEof_inj : Function.Injective Eof := by
-        intro F₁ F₂ hEq
-        apply Subtype.ext; funext j
-        apply Subtype.ext
-        have hdiff : ((F₁.1 j - F₀ j : 𝓞 K) : K) = ((F₂.1 j - F₀ j : 𝓞 K) : K) := by
-          rcases j with ⟨k, hk⟩
-          by_cases hk0 : k = 0
-          · subst hk0
-            change ((F₁.1 0 - F₀ 0 : 𝓞 K) : K) = ((F₂.1 0 - F₀ 0 : 𝓞 K) : K)
-            rw [hE0 F₁, hE0 F₂, hEq]
-          · by_cases hkn : k < n
-            · rw [hEi F₁ k (by omega) hkn, hEi F₂ k (by omega) hkn, hEq]
-            · have hk_eq : k = n := by omega
-              subst hk_eq; rw [hEn F₁, hEn F₂, hEq]
-        push_cast at hdiff
-        exact sub_left_inj.mp hdiff
-      let SFin : Finset (↥S) := (hS_fin.toFinset.attach).map
-        ⟨fun x => ⟨x.1, hS_fin.mem_toFinset.mp x.2⟩, fun x y h => Subtype.ext (Subtype.mk.inj h)⟩
-      -- Image of `SFin` in coordinate `i` lies in a `lam`-separated ball of radius `2 n X / R`
-      let CoordSet : Fin n → Finset K := fun i => SFin.image (fun F => Eof F i)
-      have hcoord_bd : ∀ i : Fin n, (CoordSet i).card ≤
-          (4 * (n : ℝ) * (Ideal.absNorm d_id : ℝ) ^ ((1 : ℝ) / (d : ℝ)) * X / R + 1) ^ d := by
-        intro i
-        have hpack := packing_K hK ι (S := CoordSet i) (c := 0) (R := 2 * (n : ℝ) * X / R) (lam := lam)
-          hlam_pos (by positivity)
-          (fun z hz => by
-            rcases Finset.mem_image.mp hz with ⟨F, _, rfl⟩
-            simpa only [sub_zero] using hE_norm F i)
-          (fun z₁ hz₁ z₂ hz₂ hne => by
-            rcases Finset.mem_image.mp hz₁ with ⟨F₁, _, rfl⟩
-            rcases Finset.mem_image.mp hz₂ with ⟨F₂, _, rfl⟩
-            obtain ⟨⟨a1, ha1⟩, ⟨b1, hb1⟩⟩ := hE_int F₁ i
-            obtain ⟨⟨a2, ha2⟩, ⟨b2, hb2⟩⟩ := hE_int F₂ i
-            have hdiff := hsep_inv (Eof F₁ i - Eof F₂ i) (sub_ne_zero.mpr hne)
-              ⟨a1 - a2, by change (a1 : K) - (a2 : K) = _; rw [ha1, ha2]; ring⟩
-              ⟨b1 - b2, by change (b1 : K) - (b2 : K) = _; rw [hb1, hb2]; ring⟩
-            simpa only [map_sub] using hdiff)
-        refine hpack.trans (le_of_eq ?_)
-        congr 1; congr 1
-        dsimp only [lam]
-        rw [Real.rpow_neg (le_of_lt hNd_pos), div_inv_eq_mul]
-        ring
-      have hS_le_prod : (S.ncard : ℝ) ≤ ∏ i : Fin n, ((CoordSet i).card : ℝ) := by
-        have h1 : S.ncard = SFin.card := by
-          have hfin_eq : S.ncard = hS_fin.toFinset.card := by
-            rw [← Set.ncard_coe_finset hS_fin.toFinset, Set.Finite.coe_toFinset]
-          rw [hfin_eq]
-          dsimp only [SFin]; rw [Finset.card_map, Finset.card_attach]
-        have h2 : SFin.card ≤ (Fintype.piFinset CoordSet).card := by
-          calc
-            SFin.card = (SFin.image Eof).card := (Finset.card_image_of_injective _ hEof_inj).symm
-            _ ≤ (Fintype.piFinset CoordSet).card := Finset.card_le_card fun f hf => by
-              rcases Finset.mem_image.mp hf with ⟨F, hF, rfl⟩
-              rw [Fintype.mem_piFinset]
-              intro i; exact Finset.mem_image_of_mem _ hF
-        rw [← h1, Fintype.card_piFinset] at h2
-        exact_mod_cast h2
-      calc
-        (S.ncard : ℝ) ≤ ∏ i : Fin n, ((CoordSet i).card : ℝ) := hS_le_prod
-        _ ≤ ∏ _i : Fin n, (4 * (n : ℝ) * (Ideal.absNorm d_id : ℝ) ^ ((1 : ℝ) / (d : ℝ)) * X / R + 1) ^ d :=
-          Finset.prod_le_prod₀ (fun _ _ => Nat.cast_nonneg _) (fun i _ => hcoord_bd i)
-        _ = (4 * (n : ℝ) * (Ideal.absNorm d_id : ℝ) ^ ((1 : ℝ) / (d : ℝ)) * X / R + 1) ^ (d * n) := by
-          rw [Finset.prod_const, Finset.card_univ, Fintype.card_fin, ← pow_mul]
-    · rw [Set.not_nonempty_iff_eq_empty.mp hne, Set.ncard_empty, Nat.cast_zero]
-      positivity
-  · -- Uniqueness when `2 * n * N(d_id)^(1/d) * X < R`
-    intro hR_big
-    by_contra hgt; push Not at hgt
-    have hcard2 : 1 < S.ncard := hgt
-    obtain ⟨F₁, hF₁, F₂, hF₂, hne⟩ := (Set.one_lt_ncard hS_fin).mp hcard2
-    let B : Fin (n + 1) → 𝓞 K := fun i => F₁ i - F₂ i
-    have hB_zero : evalForm B x₁ x₂ = 0 := by
-      have hsub : evalForm B x₁ x₂ = evalForm F₁ x₁ x₂ - evalForm F₂ x₁ x₂ := by
-        unfold evalForm B; rw [← Finset.sum_sub_distrib]
-        refine Finset.sum_congr rfl fun i _ => by ring
-      rw [hsub, hF₁.2, hF₂.2, sub_self]
-    obtain ⟨E, hE_int, hE0, hEi, hEn⟩ := ideal_content_factorization hn x₁ x₂ hx B hB_zero
-    have hB_norm : ∀ i : Fin (n + 1), ‖ι (B i : K)‖ ≤ 2 * X := fun i => by
-      have h1 : ‖ι (F₁ i : K)‖ ≤ X := (Finset.le_sup' (f := fun j : Fin (n + 1) => ‖ι (F₁ j : K)‖) (Finset.mem_univ i)).trans hF₁.1
-      have h2 : ‖ι (F₂ i : K)‖ ≤ X := (Finset.le_sup' (f := fun j : Fin (n + 1) => ‖ι (F₂ j : K)‖) (Finset.mem_univ i)).trans hF₂.1
-      calc
-        ‖ι (B i : K)‖ = ‖ι (F₁ i : K) - ι (F₂ i : K)‖ := by simp [B, map_sub]
-        _ ≤ ‖ι (F₁ i : K)‖ + ‖ι (F₂ i : K)‖ := norm_sub_le _ _
-        _ ≤ 2 * X := by linarith
-    have hE_zero : ∀ i : Fin n, E i = 0 := by
-      have hE_norm : ∀ i : Fin n, ‖ι (E i)‖ < lam := by
-        have hlt_lam : 2 * (n : ℝ) * X / R < lam := by
-          dsimp only [lam]
-          rw [Real.rpow_neg (le_of_lt hNd_pos), div_lt_iff₀ hR_pos, inv_mul_eq_div,
-            lt_div_iff₀ (Real.rpow_pos_of_pos hNd_pos _)]
-          linarith
-        by_cases h2ge1 : ‖ι (x₁ : K)‖ ≤ ‖ι (x₂ : K)‖
-        · have hR_eq : R = ‖ι (x₂ : K)‖ := max_eq_right h2ge1
-          have hstep : ∀ k : ℕ, (hk : k < n) → ‖ι (E ⟨k, hk⟩)‖ ≤ 2 * ((k + 1 : ℕ) : ℝ) * X / R := by
-            intro k; induction k with
-            | zero =>
-              intro hk
-              rw [le_div_iff₀ hR_pos, hR_eq, mul_comm, ← norm_mul, ← map_mul, ← hE0]
-              simpa using hB_norm 0
-            | succ m ih =>
-              intro hk
-              have hrec := hEi (m + 1) (by omega) hk
-              have hidx : (⟨m + 1 - 1, by omega⟩ : Fin n) = ⟨m, by omega⟩ := Fin.ext (by dsimp only; omega)
-              rw [hidx] at hrec
-              have h1 : (x₂ : K) * E ⟨m + 1, hk⟩ = (B ⟨m + 1, by omega⟩ : K) + (x₁ : K) * E ⟨m, by omega⟩ := by
-                dsimp only [B]; linear_combination -hrec
-              have hnorm_eq : R * ‖ι (E ⟨m + 1, hk⟩)‖ ≤ 2 * X + R * ‖ι (E ⟨m, by omega⟩)‖ := by
-                rw [hR_eq, ← norm_mul, ← map_mul, h1, map_add, map_mul]
-                have htri := norm_add_le (ι (B ⟨m + 1, by omega⟩ : K)) (ι (x₁ : K) * ι (E ⟨m, by omega⟩))
-                rw [norm_mul] at htri
-                have := mul_le_mul_of_nonneg_right h2ge1 (norm_nonneg (ι (E ⟨m, by omega⟩)))
-                linarith [hB_norm ⟨m + 1, by omega⟩]
-              have hih : R * ‖ι (E ⟨m, by omega⟩)‖ ≤ 2 * ((m + 1 : ℕ) : ℝ) * X := by
-                rw [mul_comm]; exact (le_div_iff₀ hR_pos).mp (ih (by omega))
-              rw [le_div_iff₀ hR_pos, mul_comm]; push_cast at hih ⊢; linarith
-          intro i
-          refine lt_of_le_of_lt ((hstep i.1 i.2).trans (div_le_div_of_nonneg_right ?_ (le_of_lt hR_pos))) hlt_lam
-          have hi_le : ((i.1 + 1 : ℕ) : ℝ) ≤ (n : ℝ) := by exact_mod_cast i.2
-          nlinarith
-        · push Not at h2ge1
-          have hR_eq : R = ‖ι (x₁ : K)‖ := max_eq_left (le_of_lt h2ge1)
-          have hstep : ∀ k : ℕ, (hk : k < n) → ‖ι (E ⟨n - 1 - k, by omega⟩)‖ ≤ 2 * ((k + 1 : ℕ) : ℝ) * X / R := by
-            intro k; induction k with
-            | zero =>
-              intro hk
-              have hidx0 : (⟨n - 1 - 0, by omega⟩ : Fin n) = ⟨n - 1, by omega⟩ := Fin.ext (by dsimp only; omega)
-              rw [hidx0, le_div_iff₀ hR_pos, hR_eq, mul_comm, ← norm_mul, ← map_mul,
-                show (x₁ : K) * E ⟨n - 1, by omega⟩ = -(B ⟨n, Nat.lt_succ_self n⟩ : K) by dsimp only [B]; linear_combination hEn,
-                map_neg, norm_neg]
-              simpa using hB_norm ⟨n, Nat.lt_succ_self n⟩
-            | succ m ih =>
-              intro hk
-              have hrec := hEi (n - 1 - m) (by omega) (by omega)
-              have hidx1 : (⟨n - 1 - m - 1, by omega⟩ : Fin n) = ⟨n - 1 - (m + 1), by omega⟩ := Fin.ext (by dsimp only; omega)
-              rw [hidx1] at hrec
-              have h1 : (x₁ : K) * E ⟨n - 1 - (m + 1), by omega⟩ =
-                  (x₂ : K) * E ⟨n - 1 - m, by omega⟩ - (B ⟨n - 1 - m, by omega⟩ : K) := by
-                dsimp only [B]; linear_combination hrec
-              have hnorm_eq : R * ‖ι (E ⟨n - 1 - (m + 1), by omega⟩)‖ ≤
-                  2 * X + R * ‖ι (E ⟨n - 1 - m, by omega⟩)‖ := by
-                rw [hR_eq, ← norm_mul, ← map_mul, h1, map_sub, map_mul]
-                have htri := norm_sub_le (ι (x₂ : K) * ι (E ⟨n - 1 - m, by omega⟩)) (ι (B ⟨n - 1 - m, by omega⟩ : K))
-                rw [norm_mul] at htri
-                have := mul_le_mul_of_nonneg_right (le_of_lt h2ge1) (norm_nonneg (ι (E ⟨n - 1 - m, by omega⟩)))
-                linarith [hB_norm ⟨n - 1 - m, by omega⟩]
-              have hih : R * ‖ι (E ⟨n - 1 - m, by omega⟩)‖ ≤ 2 * ((m + 1 : ℕ) : ℝ) * X := by
-                rw [mul_comm]; exact (le_div_iff₀ hR_pos).mp (ih (by omega))
-              rw [le_div_iff₀ hR_pos, mul_comm]; push_cast at hih ⊢; linarith
-          intro i
-          have hi2 := i.2
-          have hi_eq : (⟨n - 1 - (n - 1 - i.1), by omega⟩ : Fin n) = i := Fin.ext (by dsimp only; omega)
-          have hbd := hstep (n - 1 - i.1) (by omega)
-          rw [hi_eq] at hbd
-          refine lt_of_le_of_lt (hbd.trans (div_le_div_of_nonneg_right ?_ (le_of_lt hR_pos))) hlt_lam
-          have hi_le : ((n - 1 - i.1 + 1 : ℕ) : ℝ) ≤ (n : ℝ) := by exact_mod_cast (show n - 1 - i.1 + 1 ≤ n by omega)
-          nlinarith
+        x₂ * B ⟨i, hin⟩ - x₁ * B ⟨i - 1, by omega⟩ = h ^ n * c ⟨i, by omega⟩) ∧
+      -x₁ * B ⟨n - 1, by omega⟩ = h ^ n * c ⟨n, Nat.lt_succ_self n⟩ := by
+  intro c
+  let u₀ : R := F₀ 0 * x₁ ^ (n - 1)
+  let v₀ : R := ∑ j : Fin n, F₀ j.succ * x₁ ^ (n - 1 - j.1) * x₂ ^ j.1
+  have huv : x₁ * u₀ + x₂ * v₀ = h := by
+    rw [← hF₀, evalForm, Fin.sum_univ_succ]
+    congr 1
+    · dsimp only [u₀]; simp only [Fin.val_zero, Nat.sub_zero, pow_zero, mul_one]
+      rw [show x₁ ^ n = x₁ * x₁ ^ (n - 1) by rw [← pow_succ']; congr 1; omega]
+      ring
+    · dsimp only [v₀]; rw [Finset.mul_sum]
+      refine Finset.sum_congr rfl fun j _ => ?_
+      simp only [Fin.val_succ, pow_succ]
+      rw [show n - (j.1 + 1) = n - 1 - j.1 by omega]
+      ring
+  -- Univariate polynomial `P(T) = ∑ c_i (x₁ - v₀ T)^{n-i} (x₂ + u₀ T)^i` in `R[X]`.
+  let L₁ : R[X] := Polynomial.C x₁ + Polynomial.C (-v₀) * Polynomial.X
+  let L₂ : R[X] := Polynomial.C x₂ + Polynomial.C u₀ * Polynomial.X
+  let P : R[X] := ∑ i : Fin (n + 1), Polynomial.C (c i) * L₁ ^ (n - i.1) * L₂ ^ i.1
+  have hP0 : P.coeff 0 = 0 := by
+    rw [Polynomial.coeff_zero_eq_eval_zero]
+    have hL10 : L₁.eval 0 = x₁ := by simp [L₁]
+    have hL20 : L₂.eval 0 = x₂ := by simp [L₂]
+    have hPeval : P.eval 0 = ∑ i : Fin (n + 1), c i * x₁ ^ (n - i.1) * x₂ ^ i.1 := by
+      dsimp only [P]
+      change Polynomial.evalRingHom 0 (∑ i : Fin (n + 1), Polynomial.C (c i) * L₁ ^ (n - i.1) * L₂ ^ i.1) = _
+      rw [map_sum]
+      refine Finset.sum_congr rfl fun i _ => ?_
+      change (Polynomial.C (c i) * L₁ ^ (n - i.1) * L₂ ^ i.1).eval 0 = _
+      simp [hL10, hL20]
+    rw [hPeval]
+    have hsub : ∑ i : Fin (n + 1), c i * x₁ ^ (n - i.1) * x₂ ^ i.1 =
+        evalForm F x₁ x₂ - evalForm F₀ x₁ x₂ := by
+      unfold evalForm; rw [← Finset.sum_sub_distrib]
+      refine Finset.sum_congr rfl fun i _ => ?_
+      dsimp only [c]; ring
+    rw [hsub, hF, hF₀, sub_self]
+  -- Evaluate `hEval n (P.map C) w₁ w₂` in `R[X]` where `w₁ = u₀ X + v₀`, `w₂ = x₁ - x₂ X`.
+  let w₁ : R[X] := Polynomial.C u₀ * Polynomial.X + Polynomial.C v₀
+  let w₂ : R[X] := Polynomial.C x₁ - Polynomial.C x₂ * Polynomial.X
+  have hw_lin1 : Polynomial.C x₁ * w₁ + Polynomial.C (-v₀) * w₂ = Polynomial.C h * Polynomial.X := by
+    dsimp only [w₁, w₂]
+    rw [← huv]; simp only [map_add, map_mul, map_neg]; ring
+  have hw_lin2 : Polynomial.C x₂ * w₁ + Polynomial.C u₀ * w₂ = Polynomial.C h := by
+    dsimp only [w₁, w₂]
+    rw [← huv]; simp only [map_add, map_mul]; ring
+  have hL1_deg : (L₁.map Polynomial.C).natDegree ≤ 1 := by
+    dsimp only [L₁]
+    simp only [Polynomial.map_add, Polynomial.map_mul, Polynomial.map_C, Polynomial.map_X]
+    refine (Polynomial.natDegree_add_le _ _).trans (max_le (by simp) ?_)
+    exact (Polynomial.natDegree_C_mul_le _ _).trans Polynomial.natDegree_X_le
+  have hL2_deg : (L₂.map Polynomial.C).natDegree ≤ 1 := by
+    dsimp only [L₂]
+    simp only [Polynomial.map_add, Polynomial.map_mul, Polynomial.map_C, Polynomial.map_X]
+    refine (Polynomial.natDegree_add_le _ _).trans (max_le (by simp) ?_)
+    exact (Polynomial.natDegree_C_mul_le _ _).trans Polynomial.natDegree_X_le
+  have hL1_map : L₁.map Polynomial.C =
+      Polynomial.C (Polynomial.C x₁) + Polynomial.C (Polynomial.C (-v₀)) * Polynomial.X := by
+    dsimp only [L₁]
+    simp only [Polynomial.map_add, Polynomial.map_mul, Polynomial.map_C, Polynomial.map_X]
+  have hL2_map : L₂.map Polynomial.C =
+      Polynomial.C (Polynomial.C x₂) + Polynomial.C (Polynomial.C u₀) * Polynomial.X := by
+    dsimp only [L₂]
+    simp only [Polynomial.map_add, Polynomial.map_mul, Polynomial.map_C, Polynomial.map_X]
+  have hLHS : hEval n (P.map Polynomial.C) w₁ w₂ =
+      Polynomial.C (h ^ n) * ∑ i : Fin (n + 1), Polynomial.C (c i) * Polynomial.X ^ (n - i.1) := by
+    dsimp only [P]
+    rw [Polynomial.map_sum, hEval_sum]
+    have hterm : ∀ i : Fin (n + 1),
+        hEval n ((Polynomial.C (c i) * L₁ ^ (n - i.1) * L₂ ^ i.1).map Polynomial.C) w₁ w₂ =
+          Polynomial.C (h ^ n) * (Polynomial.C (c i) * Polynomial.X ^ (n - i.1)) := by
       intro i
-      by_contra hEi_ne
-      have hge := hsep_inv (E i) hEi_ne (hE_int i).1 (hE_int i).2
-      linarith [hE_norm i]
-    apply hne; funext j; apply Subtype.ext
-    have hBj : (B j : K) = 0 := by
-      rcases j with ⟨k, hk⟩
-      by_cases hk0 : k = 0
-      · subst hk0; change (B 0 : K) = 0; rw [hE0, hE_zero _, mul_zero]
-      · by_cases hkn : k < n
-        · rw [hEi k (by omega) hkn, hE_zero _, hE_zero _, mul_zero, mul_zero, sub_zero]
-        · have hk_eq : k = n := by omega
-          subst hk_eq; rw [hEn, hE_zero _, mul_zero]
-    dsimp only [B] at hBj
-    push_cast at hBj
-    exact sub_eq_zero.mp hBj
+      rw [Polynomial.map_mul, Polynomial.map_mul, Polynomial.map_C, Polynomial.map_pow,
+        Polynomial.map_pow, mul_assoc, hEval_C_mul]
+      have hdeg_a : ((L₁.map Polynomial.C) ^ (n - i.1)).natDegree ≤ n - i.1 :=
+        (Polynomial.natDegree_pow_le).trans (by simpa using Nat.mul_le_mul_left (n - i.1) hL1_deg)
+      have hdeg_b : ((L₂.map Polynomial.C) ^ i.1).natDegree ≤ i.1 :=
+        (Polynomial.natDegree_pow_le).trans (by simpa using Nat.mul_le_mul_left i.1 hL2_deg)
+      have hnk : n - i.1 + i.1 = n := Nat.sub_add_cancel (Nat.le_of_lt_succ i.2)
+      have hmul_ev := hEval_mul hdeg_a hdeg_b w₁ w₂
+      rw [hnk] at hmul_ev
+      rw [hmul_ev, hL1_map, hL2_map, hEval_pow_linear, hEval_pow_linear,
+        hw_lin1, hw_lin2, mul_pow]
+      have hCpow : Polynomial.C h ^ (n - i.1) * Polynomial.C h ^ i.1 = Polynomial.C (h ^ n) := by
+        rw [← pow_add, hnk, map_pow]
+      calc Polynomial.C (c i) * (Polynomial.C h ^ (n - i.1) * Polynomial.X ^ (n - i.1) * Polynomial.C h ^ i.1)
+          = (Polynomial.C h ^ (n - i.1) * Polynomial.C h ^ i.1) * (Polynomial.C (c i) * Polynomial.X ^ (n - i.1)) := by ring
+        _ = Polynomial.C (h ^ n) * (Polynomial.C (c i) * Polynomial.X ^ (n - i.1)) := by rw [hCpow]
+    simp_rw [hterm, ← Finset.mul_sum]
+  -- Rewrite `hEval n (P.map C) w₁ w₂` using `P.coeff 0 = 0` to factor out `C x₂ * X - C x₁ = -w₂`.
+  let Bpoly : R[X] :=
+    -∑ j ∈ Finset.range n, Polynomial.C (P.coeff (j + 1)) * w₁ ^ (n - 1 - j) * w₂ ^ j
+  have hRHS : hEval n (P.map Polynomial.C) w₁ w₂ =
+      (Polynomial.C x₂ * Polynomial.X - Polynomial.C x₁) * Bpoly := by
+    unfold hEval
+    rw [Finset.sum_range_succ']
+    simp only [Polynomial.coeff_map, hP0, map_zero, zero_mul, add_zero]
+    have hnegw2 : Polynomial.C x₂ * Polynomial.X - Polynomial.C x₁ = -w₂ := by dsimp only [w₂]; ring
+    rw [hnegw2, show (-w₂) * Bpoly = w₂ * (-Bpoly) by ring]
+    dsimp only [Bpoly]
+    rw [neg_neg, Finset.mul_sum]
+    refine Finset.sum_congr rfl fun j _ => ?_
+    rw [show n - (j + 1) = n - 1 - j by omega, pow_succ]
+    ring
+  have hBpoly_deg : Bpoly.natDegree ≤ n - 1 := by
+    dsimp only [Bpoly]
+    rw [Polynomial.natDegree_neg]
+    refine (Polynomial.natDegree_sum_le _ _).trans ?_
+    rw [Finset.fold_max_le]
+    refine ⟨Nat.zero_le _, fun j hj => ?_⟩
+    have hj_lt : j < n := Finset.mem_range.mp hj
+    have hw1_deg : w₁.natDegree ≤ 1 := by
+      dsimp only [w₁]
+      refine (Polynomial.natDegree_add_le _ _).trans (max_le ?_ (by simp))
+      exact (Polynomial.natDegree_C_mul_le _ _).trans Polynomial.natDegree_X_le
+    have hw2_deg : w₂.natDegree ≤ 1 := by
+      dsimp only [w₂]
+      refine (Polynomial.natDegree_sub_le _ _).trans (max_le (by simp) ?_)
+      exact (Polynomial.natDegree_C_mul_le _ _).trans Polynomial.natDegree_X_le
+    calc (Polynomial.C (P.coeff (j + 1)) * w₁ ^ (n - 1 - j) * w₂ ^ j).natDegree
+        ≤ (Polynomial.C (P.coeff (j + 1)) * w₁ ^ (n - 1 - j)).natDegree + (w₂ ^ j).natDegree :=
+          Polynomial.natDegree_mul_le
+      _ ≤ (w₁ ^ (n - 1 - j)).natDegree + (w₂ ^ j).natDegree :=
+          Nat.add_le_add_right (Polynomial.natDegree_C_mul_le _ _) _
+      _ ≤ (n - 1 - j) * w₁.natDegree + j * w₂.natDegree :=
+          Nat.add_le_add Polynomial.natDegree_pow_le Polynomial.natDegree_pow_le
+      _ ≤ (n - 1 - j) * 1 + j * 1 :=
+          Nat.add_le_add (Nat.mul_le_mul_left _ hw1_deg) (Nat.mul_le_mul_left _ hw2_deg)
+      _ = n - 1 := by omega
+  have hpoly_eq : (Polynomial.C x₂ * Polynomial.X - Polynomial.C x₁) * Bpoly =
+      Polynomial.C (h ^ n) * ∑ i : Fin (n + 1), Polynomial.C (c i) * Polynomial.X ^ (n - i.1) :=
+    hRHS.symm.trans hLHS
+  -- Helper for extracting coefficient `k` of the RHS sum `∑ i : Fin (n+1), C (c i) * X^(n-i)`.
+  have hcoeff_sum : ∀ k : ℕ, (hk : k ≤ n) →
+      (∑ i : Fin (n + 1), Polynomial.C (c i) * Polynomial.X ^ (n - i.1)).coeff k =
+        c ⟨n - k, by omega⟩ := by
+    intro k hk
+    change Polynomial.lcoeff R k (∑ i : Fin (n + 1), Polynomial.C (c i) * Polynomial.X ^ (n - i.1)) = _
+    rw [map_sum]
+    rw [Finset.sum_eq_single (⟨n - k, by omega⟩ : Fin (n + 1))]
+    · change (Polynomial.C (c ⟨n - k, by omega⟩) * Polynomial.X ^ (n - (n - k))).coeff k = _
+      simp only [Polynomial.coeff_C_mul, Polynomial.coeff_X_pow, show n - (n - k) = k by omega,
+        ↓reduceIte, mul_one]
+    · intro i _ hi
+      change (Polynomial.C (c i) * Polynomial.X ^ (n - i.1)).coeff k = 0
+      rw [Polynomial.coeff_C_mul, Polynomial.coeff_X_pow, ite_eq_right_iff.mpr, mul_zero]
+      intro hEq
+      have hi_le : i.1 ≤ n := Nat.le_of_lt_succ i.2
+      exact absurd (Fin.ext (show i.1 = n - k by omega)) hi
+    · intro hmem; exact absurd (Finset.mem_univ _) hmem
+  have hcoeff_lhs : ∀ k : ℕ,
+      ((Polynomial.C x₂ * Polynomial.X - Polynomial.C x₁) * Bpoly).coeff k =
+        (if k = 0 then 0 else x₂ * Bpoly.coeff (k - 1)) - x₁ * Bpoly.coeff k := by
+    intro k
+    rw [sub_mul, Polynomial.coeff_sub, mul_assoc, Polynomial.coeff_C_mul, Polynomial.coeff_C_mul]
+    cases k with
+    | zero => simp [Polynomial.coeff_X_mul_zero]
+    | succ k => simp [Polynomial.coeff_X_mul]
+  let B : Fin n → R := fun i => Bpoly.coeff (n - 1 - i.1)
+  refine ⟨B, ?_, ?_, ?_⟩
+  · have h := congrArg (fun p : R[X] => p.coeff n) hpoly_eq
+    rw [hcoeff_lhs n, if_neg (by omega), Polynomial.coeff_C_mul, hcoeff_sum n le_rfl] at h
+    have hBn : Bpoly.coeff n = 0 := Polynomial.coeff_eq_zero_of_natDegree_lt (by omega)
+    rw [hBn, mul_zero, sub_zero] at h
+    have h0eq : (⟨n - n, by omega⟩ : Fin (n + 1)) = 0 := Fin.ext (Nat.sub_self n)
+    rw [h0eq] at h
+    simpa only [B, Fin.val_zero, Nat.sub_zero] using h
+  · intro i hi hin
+    have h := congrArg (fun p : R[X] => p.coeff (n - i)) hpoly_eq
+    rw [hcoeff_lhs (n - i), if_neg (by omega), Polynomial.coeff_C_mul,
+      hcoeff_sum (n - i) (Nat.sub_le n i)] at h
+    have hsub1 : n - i - 1 = n - 1 - i := by omega
+    have hsub2 : n - i = n - 1 - (i - 1) := by omega
+    have hsub3 : n - (n - i) = i := by omega
+    rw [hsub1] at h
+    simpa only [B, ← hsub2, hsub3] using h
+  · have h := congrArg (fun p : R[X] => p.coeff 0) hpoly_eq
+    rw [hcoeff_lhs 0, if_pos rfl, zero_sub, Polynomial.coeff_C_mul,
+      hcoeff_sum 0 (Nat.zero_le n)] at h
+    have h0 : n - 0 = n := Nat.sub_zero n
+    have hB0 : B ⟨n - 1, by omega⟩ = Bpoly.coeff 0 := by
+      dsimp only [B]; rw [Nat.sub_self]
+    rw [hB0, neg_mul]
+    simpa only [h0] using h
 
-/-! ### Section 3: Non-Separable Forms Bound (Zero-Resultant Derivative Trick) -/
+/-- Inductive coefficient bound on `B : Fin n → 𝓞 K`:
+for `‖ι x₁‖ ≤ ‖ι x₂‖` (`x₂ ≠ 0`) and `‖ι (c i)‖ ≤ 2 X`, every `i : Fin n` obeys
+`‖ι (B i)‖ ≤ 2 * (i + 1) * ‖ι h‖^n * X / ‖ι x₂‖`. -/
+private lemma zero_ideal_B_norm_le {K : Type} [Field K] [NumberField K]
+    (ι : K →+* ℂ) {n : ℕ} (hn : 1 ≤ n) {x₁ x₂ h : 𝓞 K}
+    (hx₂ : x₂ ≠ 0) (hle : ‖ι (x₁ : K)‖ ≤ ‖ι (x₂ : K)‖)
+    {X : ℝ} (hX : 0 ≤ X)
+    {c : Fin (n + 1) → 𝓞 K} (hc : ∀ i, ‖ι (c i : K)‖ ≤ 2 * X)
+    {B : Fin n → 𝓞 K}
+    (hB0 : x₂ * B ⟨0, by omega⟩ = h ^ n * c 0)
+    (hBi : ∀ i : ℕ, (hi : 1 ≤ i) → (hin : i < n) →
+      x₂ * B ⟨i, hin⟩ - x₁ * B ⟨i - 1, by omega⟩ = h ^ n * c ⟨i, by omega⟩) :
+    ∀ i : Fin n, ‖ι (B i : K)‖ ≤ 2 * ((i.1 : ℝ) + 1) * ‖ι (h : K)‖ ^ n * X / ‖ι (x₂ : K)‖ := by
+  have hx₂_pos : 0 < ‖ι (x₂ : K)‖ := by
+    refine norm_pos_iff.mpr ?_
+    intro h0
+    exact hx₂ (NumberField.RingOfIntegers.coe_injective (ι.injective (h0.trans (map_zero _).symm)))
+  have hmain : ∀ k : ℕ, (hk : k < n) →
+      ‖ι (B ⟨k, hk⟩ : K)‖ ≤ 2 * ((k : ℝ) + 1) * ‖ι (h : K)‖ ^ n * X / ‖ι (x₂ : K)‖ := by
+    intro k
+    induction k with
+    | zero =>
+      intro hk
+      rw [le_div_iff₀ hx₂_pos]
+      have h1 := congrArg (fun z : 𝓞 K => ‖ι (z : K)‖) hB0
+      simp only [map_mul, map_pow, norm_mul, norm_pow] at h1
+      calc ‖ι (B ⟨0, hk⟩ : K)‖ * ‖ι (x₂ : K)‖
+          = ‖ι (x₂ : K)‖ * ‖ι (B ⟨0, hk⟩ : K)‖ := mul_comm _ _
+        _ = ‖ι (h : K)‖ ^ n * ‖ι (c 0 : K)‖ := h1
+        _ ≤ ‖ι (h : K)‖ ^ n * (2 * X) := mul_le_mul_of_nonneg_left (hc 0) (by positivity)
+        _ = 2 * ((0 : ℕ) + 1 : ℝ) * ‖ι (h : K)‖ ^ n * X := by push_cast; ring
+    | succ k ih =>
+      intro hk
+      have hk' : k < n := by omega
+      have hstep := ih hk'
+      rw [le_div_iff₀ hx₂_pos] at hstep ⊢
+      have heq : x₂ * B ⟨k + 1, hk⟩ = h ^ n * c ⟨k + 1, by omega⟩ + x₁ * B ⟨k, hk'⟩ := by
+        have h1 := hBi (k + 1) (by omega) hk
+        simp only [Nat.add_sub_cancel] at h1
+        linear_combination h1
+      have h1 := congrArg (fun z : 𝓞 K => ‖ι (z : K)‖) heq
+      have htri : ‖ι (x₂ : K)‖ * ‖ι (B ⟨k + 1, hk⟩ : K)‖ ≤
+          ‖ι (h : K)‖ ^ n * ‖ι (c ⟨k + 1, by omega⟩ : K)‖ +
+            ‖ι (x₁ : K)‖ * ‖ι (B ⟨k, hk'⟩ : K)‖ := by
+        calc ‖ι (x₂ : K)‖ * ‖ι (B ⟨k + 1, hk⟩ : K)‖
+            = ‖ι ((x₂ * B ⟨k + 1, hk⟩ : 𝓞 K) : K)‖ := by simp [norm_mul]
+          _ = ‖ι ((h ^ n * c ⟨k + 1, by omega⟩ : 𝓞 K) : K) +
+                ι ((x₁ * B ⟨k, hk'⟩ : 𝓞 K) : K)‖ := by rw [h1]; simp
+          _ ≤ ‖ι ((h ^ n * c ⟨k + 1, by omega⟩ : 𝓞 K) : K)‖ +
+                ‖ι ((x₁ * B ⟨k, hk'⟩ : 𝓞 K) : K)‖ := norm_add_le _ _
+          _ = ‖ι (h : K)‖ ^ n * ‖ι (c ⟨k + 1, by omega⟩ : K)‖ +
+                ‖ι (x₁ : K)‖ * ‖ι (B ⟨k, hk'⟩ : K)‖ := by simp [norm_mul, norm_pow]
+      have hx1B : ‖ι (x₁ : K)‖ * ‖ι (B ⟨k, hk'⟩ : K)‖ ≤ ‖ι (B ⟨k, hk'⟩ : K)‖ * ‖ι (x₂ : K)‖ := by
+        rw [mul_comm ‖ι (B ⟨k, hk'⟩ : K)‖]
+        exact mul_le_mul_of_nonneg_right hle (norm_nonneg _)
+      have hc_bd : ‖ι (h : K)‖ ^ n * ‖ι (c ⟨k + 1, by omega⟩ : K)‖ ≤ ‖ι (h : K)‖ ^ n * (2 * X) :=
+        mul_le_mul_of_nonneg_left (hc _) (by positivity)
+      calc ‖ι (B ⟨k + 1, hk⟩ : K)‖ * ‖ι (x₂ : K)‖
+          = ‖ι (x₂ : K)‖ * ‖ι (B ⟨k + 1, hk⟩ : K)‖ := mul_comm _ _
+        _ ≤ ‖ι (h : K)‖ ^ n * (2 * X) + 2 * ((k : ℝ) + 1) * ‖ι (h : K)‖ ^ n * X := by linarith
+        _ = 2 * (((k + 1 : ℕ) : ℝ) + 1) * ‖ι (h : K)‖ ^ n * X := by push_cast; ring
+  intro i
+  exact hmain i.1 i.2
+
+/-- For fixed `(x₁, x₂, F₀)` with `h ≠ 0`, the quotient tuple `B : Fin n → 𝓞 K` uniquely determines `F`. -/
+private lemma zero_ideal_B_injective {R : Type*} [CommRing R] [IsDomain R] {n : ℕ} (hn : 1 ≤ n)
+    {x₁ x₂ h : R} (hh : h ≠ 0) (F₀ F₁ F₂ : Fin (n + 1) → R) {B : Fin n → R}
+    (h10 : x₂ * B ⟨0, by omega⟩ = h ^ n * (F₁ 0 - F₀ 0))
+    (h1i : ∀ i : ℕ, (hi : 1 ≤ i) → (hin : i < n) →
+      x₂ * B ⟨i, hin⟩ - x₁ * B ⟨i - 1, by omega⟩ = h ^ n * (F₁ ⟨i, by omega⟩ - F₀ ⟨i, by omega⟩))
+    (h1n : -x₁ * B ⟨n - 1, by omega⟩ = h ^ n * (F₁ ⟨n, Nat.lt_succ_self n⟩ - F₀ ⟨n, Nat.lt_succ_self n⟩))
+    (h20 : x₂ * B ⟨0, by omega⟩ = h ^ n * (F₂ 0 - F₀ 0))
+    (h2i : ∀ i : ℕ, (hi : 1 ≤ i) → (hin : i < n) →
+      x₂ * B ⟨i, hin⟩ - x₁ * B ⟨i - 1, by omega⟩ = h ^ n * (F₂ ⟨i, by omega⟩ - F₀ ⟨i, by omega⟩))
+    (h2n : -x₁ * B ⟨n - 1, by omega⟩ = h ^ n * (F₂ ⟨n, Nat.lt_succ_self n⟩ - F₀ ⟨n, Nat.lt_succ_self n⟩)) :
+    F₁ = F₂ := by
+  have hhn : h ^ n ≠ 0 := pow_ne_zero n hh
+  funext j
+  by_cases hj0 : j.1 = 0
+  · have hj : j = 0 := Fin.ext hj0
+    rw [hj]
+    have heq : h ^ n * (F₁ 0 - F₀ 0) = h ^ n * (F₂ 0 - F₀ 0) := h10.symm.trans h20
+    have hsub := mul_left_cancel₀ hhn heq
+    linear_combination hsub
+  · by_cases hjn : j.1 < n
+    · have hj : j = ⟨j.1, by omega⟩ := rfl
+      rw [hj]
+      have heq : h ^ n * (F₁ ⟨j.1, by omega⟩ - F₀ ⟨j.1, by omega⟩) =
+          h ^ n * (F₂ ⟨j.1, by omega⟩ - F₀ ⟨j.1, by omega⟩) :=
+        (h1i j.1 (by omega) hjn).symm.trans (h2i j.1 (by omega) hjn)
+      have hsub := mul_left_cancel₀ hhn heq
+      linear_combination hsub
+    · have hj : j = ⟨n, Nat.lt_succ_self n⟩ := by
+        apply Fin.ext
+        change j.1 = n
+        have hjlt : j.1 < n + 1 := j.2
+        have hjge : n ≤ j.1 := not_lt.mp hjn
+        omega
+      rw [hj]
+      have heq : h ^ n * (F₁ ⟨n, Nat.lt_succ_self n⟩ - F₀ ⟨n, Nat.lt_succ_self n⟩) =
+          h ^ n * (F₂ ⟨n, Nat.lt_succ_self n⟩ - F₀ ⟨n, Nat.lt_succ_self n⟩) :=
+        h1n.symm.trans h2n
+      have hsub := mul_left_cancel₀ hhn heq
+      linear_combination hsub
+
+/-- Swap involution `F(X, Y) ↦ F(Y, X)` on binary forms of degree `n`. -/
+private def swapForm {R : Type*} {n : ℕ} (F : Fin (n + 1) → R) : Fin (n + 1) → R :=
+  fun i => F ⟨n - i.1, by omega⟩
+
+private lemma swapForm_invol {R : Type*} {n : ℕ} (F : Fin (n + 1) → R) :
+    swapForm (swapForm F) = F := by
+  funext i
+  dsimp only [swapForm]
+  congr 1; apply Fin.ext; dsimp; omega
+
+private lemma swapForm_mem_formsSet {K : Type} [Field K] [NumberField K]
+    (ι : K →+* ℂ) {n : ℕ} {X : ℝ} {F : Fin (n + 1) → 𝓞 K} (hF : F ∈ formsSet ι n X) :
+    swapForm F ∈ formsSet ι n X := by
+  simp only [formsSet, formHeight, Set.mem_setOf_eq, Finset.sup'_le_iff, Finset.mem_univ,
+    forall_const] at hF ⊢
+  intro i; exact hF ⟨n - i.1, by omega⟩
+
+private lemma evalForm_swapForm {R : Type*} [CommRing R] {n : ℕ}
+    (F : Fin (n + 1) → R) (x y : R) :
+    evalForm (swapForm F) y x = evalForm F x y := by
+  unfold evalForm swapForm
+  let e : Fin (n + 1) ≃ Fin (n + 1) :=
+    { toFun := fun i => ⟨n - i.1, by omega⟩
+      invFun := fun i => ⟨n - i.1, by omega⟩
+      left_inv := fun i => Fin.ext (by dsimp; omega)
+      right_inv := fun i => Fin.ext (by dsimp; omega) }
+  refine Fintype.sum_equiv e _ _ fun i => ?_
+  dsimp only [e]
+  have hsub : n - (n - i.1) = i.1 := by have := i.2; omega
+  change F ⟨n - i.1, _⟩ * y ^ (n - i.1) * x ^ i.1 =
+    F ⟨n - i.1, _⟩ * x ^ (n - (n - i.1)) * y ^ (n - i.1)
+  rw [hsub]
+  ring
+
+/-! ## Section 2: Proposition 3.1 (Small and Medium Solution Bounds) -/
+
+/-- Section 3, Proposition 3.1(1): for `n ≥ 3`, `h ≠ 0`, `X ≥ 1`, and
+`R₀ := 2 n |h|^n X`, for every `1 ≤ R_* ≤ R₀`, at most `C₁ * R_*^(-d*(n-2)) * X^(d*n)` forms
+`F ∈ ℱ_n(X)` admit a solution `(x₁, x₂)` with `R_* ≤ max |x₁| |x₂| ≤ R₀`. -/
+theorem prop_3_1_small {K : Type} [Field K] [NumberField K]
+    (hK : IsQOrImaginaryQuadratic K) (ι : K →+* ℂ)
+    {n : ℕ} (hn : 3 ≤ n) {h : 𝓞 K} (hh : h ≠ 0) :
+    let d := Module.finrank ℚ K
+    ∃ C₁ : ℝ, 0 < C₁ ∧ ∀ (X Rstar : ℝ), 1 ≤ X → 1 ≤ Rstar →
+      let R₀ : ℝ := 2 * (n : ℝ) * ‖ι (h : K)‖ ^ n * X
+      Rstar ≤ R₀ →
+      let S : Set (Fin (n + 1) → 𝓞 K) :=
+        {F ∈ formsSet ι n X | ∃ x₁ x₂ : 𝓞 K, evalForm F x₁ x₂ = h ∧
+          Rstar ≤ max ‖ι (x₁ : K)‖ ‖ι (x₂ : K)‖ ∧ max ‖ι (x₁ : K)‖ ‖ι (x₂ : K)‖ ≤ R₀}
+      S.Finite ∧ (S.ncard : ℝ) ≤ C₁ * Rstar ^ (-((d * (n - 2) : ℕ) : ℝ)) * X ^ (d * n) := by
+  classical
+  intro d
+  have hd_pos : 0 < d := finrank_pos_of_isQOrIQ hK
+  have hh_ge1 : 1 ≤ ‖ι (h : K)‖ := one_le_norm_of_ne_zero hK ι hh
+  let C_R : ℝ := 2 * (n : ℝ) * ‖ι (h : K)‖ ^ n
+  have hCR_ge1 : 1 ≤ C_R := by
+    dsimp only [C_R]
+    have h1 : (1 : ℝ) ≤ (n : ℝ) := by exact_mod_cast (by omega : 1 ≤ n)
+    have h2 : (1 : ℝ) ≤ ‖ι (h : K)‖ ^ n := one_le_pow₀ hh_ge1
+    nlinarith
+  let α : ℕ := d * (n - 2)
+  have hα_pos : 1 ≤ α := Nat.mul_pos hd_pos (by omega)
+  let C₁ : ℝ := 4 * (3 : ℝ) ^ (d * (n + 2)) * (2 : ℝ) ^ (2 * d + α) * C_R ^ (d * n)
+  refine ⟨C₁, by positivity, ?_⟩
+  intro X Rstar hX hRstar R₀ hRstar_le S
+  have hS_fin : S.Finite := (formsSet_finite hK ι n X).subset fun _ hF => hF.1
+  refine ⟨hS_fin, ?_⟩
+  -- Restrict to `S_ord` where `‖ι x₁‖ ≤ ‖ι x₂‖` (so `max = ‖ι x₂‖`), paying a factor of `2`.
+  let S_ord : Set (Fin (n + 1) → 𝓞 K) :=
+    {F ∈ formsSet ι n X | ∃ x₁ x₂ : 𝓞 K, evalForm F x₁ x₂ = h ∧
+      ‖ι (x₁ : K)‖ ≤ ‖ι (x₂ : K)‖ ∧ Rstar ≤ ‖ι (x₂ : K)‖ ∧ ‖ι (x₂ : K)‖ ≤ R₀}
+  have hSord_fin : S_ord.Finite := (formsSet_finite hK ι n X).subset fun _ hF => hF.1
+  have hS_sub : S ⊆ S_ord ∪ swapForm '' S_ord := by
+    intro F hF
+    rcases hF.2 with ⟨x₁, x₂, heval, hge, hle⟩
+    by_cases h12 : ‖ι (x₁ : K)‖ ≤ ‖ι (x₂ : K)‖
+    · left
+      rw [max_eq_right h12] at hge hle
+      exact ⟨hF.1, x₁, x₂, heval, h12, hge, hle⟩
+    · right; push Not at h12
+      rw [max_eq_left (le_of_lt h12)] at hge hle
+      refine ⟨swapForm F, ⟨swapForm_mem_formsSet ι hF.1, x₂, x₁, ?_, le_of_lt h12, hge, hle⟩,
+        swapForm_invol F⟩
+      rw [evalForm_swapForm]; exact heval
+  have hS_le_2 : (S.ncard : ℝ) ≤ 2 * (S_ord.ncard : ℝ) := by
+    have h1 : S.ncard ≤ (S_ord ∪ swapForm '' S_ord).ncard :=
+      Set.ncard_le_ncard hS_sub (hSord_fin.union (hSord_fin.image swapForm))
+    have h2 : (S_ord ∪ swapForm '' S_ord).ncard ≤ S_ord.ncard + (swapForm '' S_ord).ncard :=
+      Set.ncard_union_le _ _
+    have h3 : (swapForm '' S_ord).ncard ≤ S_ord.ncard := Set.ncard_image_le hSord_fin
+    have h4 : S.ncard ≤ 2 * S_ord.ncard := by omega
+    exact_mod_cast h4
+  -- Partition `S_ord` into dyadic shells `2^k ≤ ‖ι x₂‖ < 2^(k+1)` for `k₀ ≤ k ≤ K`.
+  have hlog2_pos : 0 < Real.log 2 := Real.log_pos (by norm_num)
+  have hR₀_ge1 : 1 ≤ R₀ := by
+    dsimp only [R₀]
+    exact le_trans hRstar hRstar_le
+  let k₀ : ℕ := Nat.floor (Real.log Rstar / Real.log 2)
+  let Kmax : ℕ := Nat.floor (Real.log R₀ / Real.log 2)
+  have hk₀_le_K : k₀ ≤ Kmax :=
+    Nat.floor_mono (div_le_div_of_nonneg_right
+      (Real.log_le_log (by linarith) hRstar_le) (le_of_lt hlog2_pos))
+  let Shell : ℕ → Set (Fin (n + 1) → 𝓞 K) := fun k =>
+    {F ∈ formsSet ι n X | ∃ x₁ x₂ : 𝓞 K, evalForm F x₁ x₂ = h ∧
+      ‖ι (x₁ : K)‖ ≤ ‖ι (x₂ : K)‖ ∧ (2 : ℝ) ^ k ≤ ‖ι (x₂ : K)‖ ∧ ‖ι (x₂ : K)‖ < (2 : ℝ) ^ (k + 1)}
+  have hShell_fin : ∀ k, (Shell k).Finite := fun k =>
+    (formsSet_finite hK ι n X).subset fun _ hF => hF.1
+  have hSord_sub : S_ord ⊆ ⋃ k ∈ Finset.Icc k₀ Kmax, Shell k := by
+    intro F hF
+    rcases hF.2 with ⟨x₁, x₂, heval, h12, hge, hle⟩
+    have hx2_ge1 : 1 ≤ ‖ι (x₂ : K)‖ := le_trans hRstar hge
+    let k : ℕ := Nat.floor (Real.log ‖ι (x₂ : K)‖ / Real.log 2)
+    have hk_ge : k₀ ≤ k :=
+      Nat.floor_mono (div_le_div_of_nonneg_right
+        (Real.log_le_log (by linarith) hge) (le_of_lt hlog2_pos))
+    have hk_le : k ≤ Kmax :=
+      Nat.floor_mono (div_le_div_of_nonneg_right
+        (Real.log_le_log (by linarith) hle) (le_of_lt hlog2_pos))
+    refine Set.mem_iUnion₂.mpr ⟨k, Finset.mem_Icc.mpr ⟨hk_ge, hk_le⟩, hF.1, x₁, x₂, heval, h12, ?_, ?_⟩
+    · have hnn : 0 ≤ Real.log ‖ι (x₂ : K)‖ / Real.log 2 :=
+        div_nonneg (Real.log_nonneg hx2_ge1) (le_of_lt hlog2_pos)
+      have h1 : (k : ℝ) * Real.log 2 ≤ Real.log ‖ι (x₂ : K)‖ :=
+        (le_div_iff₀ hlog2_pos).mp (Nat.floor_le hnn)
+      rw [← Real.rpow_natCast 2 k, Real.rpow_def_of_pos (by norm_num : (0 : ℝ) < 2)]
+      calc Real.exp (Real.log 2 * (k : ℝ))
+          ≤ Real.exp (Real.log ‖ι (x₂ : K)‖) := Real.exp_le_exp.mpr (by linarith)
+        _ = ‖ι (x₂ : K)‖ := Real.exp_log (by linarith)
+    · have h1 : Real.log ‖ι (x₂ : K)‖ < ((k + 1 : ℕ) : ℝ) * Real.log 2 := by
+        have := Nat.lt_floor_add_one (Real.log ‖ι (x₂ : K)‖ / Real.log 2)
+        push_cast; exact (div_lt_iff₀ hlog2_pos).mp this
+      rw [← Real.rpow_natCast 2 (k + 1), Real.rpow_def_of_pos (by norm_num : (0 : ℝ) < 2)]
+      calc ‖ι (x₂ : K)‖
+          = Real.exp (Real.log ‖ι (x₂ : K)‖) := (Real.exp_log (by linarith)).symm
+        _ < Real.exp (Real.log 2 * ((k + 1 : ℕ) : ℝ)) := Real.exp_lt_exp.mpr (by linarith)
+  -- Bound each shell `k ∈ Icc k₀ Kmax` via `zero_ideal_diff_factorization`.
+  have hShell_bd : ∀ k ∈ Finset.Icc k₀ Kmax,
+      ((Shell k).ncard : ℝ) ≤
+        (3 : ℝ) ^ (d * (n + 2)) * (2 : ℝ) ^ (2 * d) * R₀ ^ (d * n) * ((2 : ℝ) ^ (-(α : ℝ))) ^ k := by
+    intro k hk
+    have hk_le : k ≤ Kmax := (Finset.mem_Icc.mp hk).2
+    have h2k_le_R₀ : (2 : ℝ) ^ k ≤ R₀ := by
+      have hnn : 0 ≤ Real.log R₀ / Real.log 2 :=
+        div_nonneg (Real.log_nonneg hR₀_ge1) (le_of_lt hlog2_pos)
+      have h1 : (k : ℝ) ≤ Real.log R₀ / Real.log 2 :=
+        le_trans (Nat.cast_le.mpr hk_le) (Nat.floor_le hnn)
+      have h2 : (k : ℝ) * Real.log 2 ≤ Real.log R₀ := (le_div_iff₀ hlog2_pos).mp h1
+      rw [← Real.rpow_natCast 2 k, Real.rpow_def_of_pos (by norm_num : (0 : ℝ) < 2)]
+      calc Real.exp (Real.log 2 * (k : ℝ))
+          ≤ Real.exp (Real.log R₀) := Real.exp_le_exp.mpr (by linarith)
+        _ = R₀ := Real.exp_log (by linarith)
+    let ShFin := (hShell_fin k).toFinset
+    -- Map each `F ∈ ShFin` to a witness `(x₁, x₂)` in `Pairs_k`.
+    have hex_pair : ∀ F : {F // F ∈ ShFin}, ∃ x₁ x₂ : 𝓞 K, evalForm F.1 x₁ x₂ = h ∧
+        ‖ι (x₁ : K)‖ ≤ ‖ι (x₂ : K)‖ ∧ (2 : ℝ) ^ k ≤ ‖ι (x₂ : K)‖ ∧ ‖ι (x₂ : K)‖ < (2 : ℝ) ^ (k + 1) :=
+      fun F => ((hShell_fin k).mem_toFinset.mp F.2).2
+    choose x1of x2of hx_spec using hex_pair
+    let Pairs := ShFin.attach.image (fun F => (x1of F, x2of F))
+    have hPairs_sub : (Pairs : Set (𝓞 K × 𝓞 K)) ⊆
+        ballSet ι ((2 : ℝ) ^ (k + 1)) ×ˢ ballSet ι ((2 : ℝ) ^ (k + 1)) := by
+      intro p hp
+      rcases Finset.mem_image.mp (Finset.mem_coe.mp hp) with ⟨F, _, rfl⟩
+      have hs := hx_spec F
+      exact ⟨le_of_lt (lt_of_le_of_lt hs.2.1 hs.2.2.2), le_of_lt hs.2.2.2⟩
+    have hPairs_card : (Pairs.card : ℝ) ≤ (3 * (2 : ℝ) ^ (k + 1)) ^ (2 * d) := by
+      have hBfin := ballSet_finite hK ι ((2 : ℝ) ^ (k + 1))
+      have hnc : Pairs.card ≤ (ballSet ι ((2 : ℝ) ^ (k + 1))).ncard ^ 2 := by
+        rw [← Set.ncard_coe_finset, sq, ← Set.ncard_prod]
+        exact Set.ncard_le_ncard hPairs_sub (hBfin.prod hBfin)
+      have hB_le := ballCount_le_three_pow hK ι (one_le_pow₀ (by norm_num : (1 : ℝ) ≤ 2) (n := k + 1))
+      calc (Pairs.card : ℝ)
+          ≤ ((ballSet ι ((2 : ℝ) ^ (k + 1))).ncard : ℝ) ^ 2 := by exact_mod_cast hnc
+        _ ≤ ((3 * (2 : ℝ) ^ (k + 1)) ^ d) ^ 2 := pow_le_pow_left₀ (Nat.cast_nonneg _) hB_le 2
+        _ = (3 * (2 : ℝ) ^ (k + 1)) ^ (2 * d) := by rw [← pow_mul, mul_comm d 2]
+    -- For each `p ∈ Pairs`, the fiber of `F` maps injectively into `Fin n → ballSet ι (R₀ / 2^k)`.
+    have hfib_le : ∀ p ∈ Pairs,
+        ((ShFin.attach.filter (fun F => (x1of F, x2of F) = p)).card : ℝ) ≤
+          (3 * (R₀ / (2 : ℝ) ^ k)) ^ (d * n) := by
+      intro p hp
+      rcases Finset.mem_image.mp hp with ⟨F₀, _, rfl⟩
+      let x₁ := x1of F₀
+      let x₂ := x2of F₀
+      have hF₀_mem : F₀.1 ∈ formsSet ι n X := ((hShell_fin k).mem_toFinset.mp F₀.2).1
+      have hF₀_spec := hx_spec F₀
+      have hx₂_ne : x₂ ≠ 0 := by
+        intro h0
+        have h1 : (2 : ℝ) ^ k ≤ ‖ι (x₂ : K)‖ := hF₀_spec.2.2.1
+        rw [h0] at h1; simp only [map_zero, norm_zero] at h1
+        have : (0 : ℝ) < (2 : ℝ) ^ k := by positivity
+        linarith
+      let Fib := ShFin.attach.filter (fun F => (x1of F, x2of F) = (x₁, x₂))
+      have hexB : ∀ F : {F // F ∈ Fib},
+          ∃ B : Fin n → 𝓞 K,
+            (∀ i, B i ∈ ballSet ι (R₀ / (2 : ℝ) ^ k)) ∧
+            x₂ * B ⟨0, by omega⟩ = h ^ n * (F.1.1 0 - F₀.1 0) ∧
+            (∀ i : ℕ, (hi : 1 ≤ i) → (hin : i < n) →
+              x₂ * B ⟨i, hin⟩ - x₁ * B ⟨i - 1, by omega⟩ =
+                h ^ n * (F.1.1 ⟨i, by omega⟩ - F₀.1 ⟨i, by omega⟩)) ∧
+            -x₁ * B ⟨n - 1, by omega⟩ =
+              h ^ n * (F.1.1 ⟨n, Nat.lt_succ_self n⟩ - F₀.1 ⟨n, Nat.lt_succ_self n⟩) := by
+        intro F
+        have hF_mem : F.1.1 ∈ formsSet ι n X := ((hShell_fin k).mem_toFinset.mp F.1.2).1
+        have hpair_eq := (Finset.mem_filter.mp F.2).2
+        have hF_eval : evalForm F.1.1 x₁ x₂ = h := by
+          have h1 := (hx_spec F.1).1
+          rw [Prod.mk.injEq] at hpair_eq
+          rwa [hpair_eq.1, hpair_eq.2] at h1
+        obtain ⟨B, hB0, hBi, hBn⟩ :=
+          zero_ideal_diff_factorization (by omega : 1 ≤ n) x₁ x₂ h F₀.1 F.1.1 hF₀_spec.1 hF_eval
+        refine ⟨B, ?_, hB0, hBi, hBn⟩
+        intro i
+        have hc_le : ∀ j : Fin (n + 1), ‖ι ((F.1.1 j - F₀.1 j : 𝓞 K) : K)‖ ≤ 2 * X := by
+          intro j
+          have hj1 : ‖ι (F.1.1 j : K)‖ ≤ X :=
+            (Finset.le_sup' (f := fun m : Fin (n + 1) => ‖ι (F.1.1 m : K)‖) (Finset.mem_univ j)).trans hF_mem
+          have hj0 : ‖ι (F₀.1 j : K)‖ ≤ X :=
+            (Finset.le_sup' (f := fun m : Fin (n + 1) => ‖ι (F₀.1 m : K)‖) (Finset.mem_univ j)).trans hF₀_mem
+          calc ‖ι ((F.1.1 j - F₀.1 j : 𝓞 K) : K)‖
+              = ‖ι (F.1.1 j : K) - ι (F₀.1 j : K)‖ := by simp
+            _ ≤ ‖ι (F.1.1 j : K)‖ + ‖ι (F₀.1 j : K)‖ := norm_sub_le _ _
+            _ ≤ 2 * X := by linarith
+        have hBi_bd := zero_ideal_B_norm_le ι (by omega) hx₂_ne hF₀_spec.2.1 (by linarith) hc_le hB0 hBi i
+        have hi_le : ((i.1 : ℝ) + 1) ≤ (n : ℝ) := by exact_mod_cast (show i.1 + 1 ≤ n by omega)
+        calc ‖ι (B i : K)‖
+            ≤ 2 * ((i.1 : ℝ) + 1) * ‖ι (h : K)‖ ^ n * X / ‖ι (x₂ : K)‖ := hBi_bd
+          _ ≤ 2 * (n : ℝ) * ‖ι (h : K)‖ ^ n * X / ‖ι (x₂ : K)‖ := by
+              refine div_le_div_of_nonneg_right ?_ (norm_nonneg _)
+              have : 0 ≤ ‖ι (h : K)‖ ^ n * X := by positivity
+              nlinarith
+          _ = R₀ / ‖ι (x₂ : K)‖ := rfl
+          _ ≤ R₀ / (2 : ℝ) ^ k :=
+              div_le_div_of_nonneg_left (by linarith) (by positivity) hF₀_spec.2.2.1
+      choose Bof hBof using hexB
+      have hinj : Function.Injective Bof := by
+        intro F₁ F₂ hEq
+        have hF12 : F₁.1.1 = F₂.1.1 :=
+          zero_ideal_B_injective (by omega : 1 ≤ n) hh F₀.1 F₁.1.1 F₂.1.1
+            (hBof F₁).2.1 (hBof F₁).2.2.1 (hBof F₁).2.2.2
+            (hEq.symm ▸ (hBof F₂).2.1) (hEq.symm ▸ (hBof F₂).2.2.1) (hEq.symm ▸ (hBof F₂).2.2.2)
+        exact Subtype.ext (Subtype.ext hF12)
+      let BTarget := Set.univ.pi (fun _ : Fin n => ballSet ι (R₀ / (2 : ℝ) ^ k))
+      have hBfin := ballSet_finite hK ι (R₀ / (2 : ℝ) ^ k)
+      have hTfin : BTarget.Finite := Set.Finite.pi fun _ => hBfin
+      have hTcard : BTarget.ncard = (ballSet ι (R₀ / (2 : ℝ) ^ k)).ncard ^ n := by
+        have hset : BTarget = ((Fintype.piFinset (fun _ : Fin n => hBfin.toFinset) :
+            Finset (Fin n → 𝓞 K)) : Set (Fin n → 𝓞 K)) := by
+          ext g; simp [BTarget]
+        rw [hset, Set.ncard_coe_finset, Fintype.card_piFinset_const, ← Set.ncard_coe_finset,
+          Set.Finite.coe_toFinset]
+      have hsub_T : (Fib.attach.image Bof : Set (Fin n → 𝓞 K)) ⊆ BTarget := by
+        intro g hg
+        rcases Finset.mem_image.mp (Finset.mem_coe.mp hg) with ⟨F, _, rfl⟩
+        intro i _; exact (hBof F).1 i
+      have hFib_nc : Fib.card ≤ (ballSet ι (R₀ / (2 : ℝ) ^ k)).ncard ^ n := by
+        calc Fib.card = Fib.attach.card := (Finset.card_attach).symm
+          _ = (Fib.attach.image Bof).card := (Finset.card_image_of_injective _ hinj).symm
+          _ = ((Fib.attach.image Bof : Set (Fin n → 𝓞 K))).ncard := (Set.ncard_coe_finset _).symm
+          _ ≤ BTarget.ncard := Set.ncard_le_ncard hsub_T hTfin
+          _ = (ballSet ι (R₀ / (2 : ℝ) ^ k)).ncard ^ n := hTcard
+      have hRdiv_ge1 : 1 ≤ R₀ / (2 : ℝ) ^ k := (one_le_div (by positivity)).mpr h2k_le_R₀
+      have hB_le := ballCount_le_three_pow hK ι hRdiv_ge1
+      calc (Fib.card : ℝ)
+          ≤ ((ballSet ι (R₀ / (2 : ℝ) ^ k)).ncard : ℝ) ^ n := by exact_mod_cast hFib_nc
+        _ ≤ ((3 * (R₀ / (2 : ℝ) ^ k)) ^ d) ^ n := pow_le_pow_left₀ (Nat.cast_nonneg _) hB_le n
+        _ = (3 * (R₀ / (2 : ℝ) ^ k)) ^ (d * n) := by rw [← pow_mul]
+    have hSh_le : ((Shell k).ncard : ℝ) ≤
+        (3 * (2 : ℝ) ^ (k + 1)) ^ (2 * d) * (3 * (R₀ / (2 : ℝ) ^ k)) ^ (d * n) := by
+      have h1 : (Shell k).ncard = ShFin.attach.card := by
+        rw [Finset.card_attach, ← Set.ncard_coe_finset, Set.Finite.coe_toFinset]
+      have h2 : ShFin.attach.card =
+          ∑ p ∈ Pairs, (ShFin.attach.filter (fun F => (x1of F, x2of F) = p)).card :=
+        Finset.card_eq_sum_card_fiberwise fun F hF => Finset.mem_image_of_mem _ hF
+      have h3 : ((Shell k).ncard : ℝ) =
+          ∑ p ∈ Pairs, ((ShFin.attach.filter (fun F => (x1of F, x2of F) = p)).card : ℝ) := by
+        rw [h1, h2, Nat.cast_sum]
+      calc ((Shell k).ncard : ℝ)
+          ≤ ∑ _p ∈ Pairs, (3 * (R₀ / (2 : ℝ) ^ k)) ^ (d * n) := by
+            rw [h3]; exact Finset.sum_le_sum hfib_le
+        _ = (Pairs.card : ℝ) * (3 * (R₀ / (2 : ℝ) ^ k)) ^ (d * n) := by
+            rw [Finset.sum_const, nsmul_eq_mul]
+        _ ≤ (3 * (2 : ℝ) ^ (k + 1)) ^ (2 * d) * (3 * (R₀ / (2 : ℝ) ^ k)) ^ (d * n) :=
+            mul_le_mul_of_nonneg_right hPairs_card (by positivity)
+    -- Simplify powers of `3`, `2`, and `R₀`!
+    refine hSh_le.trans (le_of_eq ?_)
+    have hpow2 : ((2 : ℝ) ^ (k + 1)) ^ (2 * d) / ((2 : ℝ) ^ k) ^ (d * n) =
+        (2 : ℝ) ^ (2 * d) * ((2 : ℝ) ^ (-(α : ℝ))) ^ k := by
+      rw [pow_succ', mul_pow, mul_div_assoc]
+      congr 1
+      have h1 : ((2 : ℝ) ^ k) ^ (2 * d) = (2 : ℝ) ^ (k * (2 * d)) := (pow_mul _ _ _).symm
+      have h2 : ((2 : ℝ) ^ k) ^ (d * n) = (2 : ℝ) ^ (k * (d * n)) := (pow_mul _ _ _).symm
+      rw [h1, h2, ← Real.rpow_natCast 2 (k * (2 * d)), ← Real.rpow_natCast 2 (k * (d * n)),
+        ← Real.rpow_sub (by norm_num : (0 : ℝ) < 2), ← Real.rpow_natCast ((2 : ℝ) ^ (-(α : ℝ))) k,
+        ← Real.rpow_mul (by norm_num : (0 : ℝ) ≤ 2)]
+      congr 1
+      have hα_eq : (α : ℝ) = (d : ℝ) * (n : ℝ) - 2 * (d : ℝ) := by
+        dsimp only [α]
+        rw [Nat.cast_mul, Nat.cast_sub (by omega : 2 ≤ n), Nat.cast_ofNat]; ring
+      push_cast; rw [hα_eq]; ring
+    rw [mul_pow, mul_pow, div_pow]
+    calc (3 : ℝ) ^ (2 * d) * ((2 : ℝ) ^ (k + 1)) ^ (2 * d) *
+          ((3 : ℝ) ^ (d * n) * (R₀ ^ (d * n) / ((2 : ℝ) ^ k) ^ (d * n)))
+        = ((3 : ℝ) ^ (2 * d) * (3 : ℝ) ^ (d * n)) * R₀ ^ (d * n) *
+            (((2 : ℝ) ^ (k + 1)) ^ (2 * d) / ((2 : ℝ) ^ k) ^ (d * n)) := by ring
+      _ = (3 : ℝ) ^ (d * (n + 2)) * R₀ ^ (d * n) * ((2 : ℝ) ^ (2 * d) * ((2 : ℝ) ^ (-(α : ℝ))) ^ k) := by
+          rw [← pow_add, show 2 * d + d * n = d * (n + 2) by ring, hpow2]
+      _ = (3 : ℝ) ^ (d * (n + 2)) * (2 : ℝ) ^ (2 * d) * R₀ ^ (d * n) * ((2 : ℝ) ^ (-(α : ℝ))) ^ k := by ring
+  -- Sum over `k ∈ Icc k₀ Kmax` using geometric series with ratio `r = 2^(-α) ≤ 1/2`.
+  let r : ℝ := (2 : ℝ) ^ (-(α : ℝ))
+  have hr_pos : 0 < r := Real.rpow_pos_of_pos (by norm_num) _
+  have hr_le_half : r ≤ 1 / 2 := by
+    dsimp only [r]
+    rw [show (1 : ℝ) / 2 = (2 : ℝ) ^ (-(1 : ℝ)) by rw [Real.rpow_neg_one]; norm_num]
+    exact Real.rpow_le_rpow_of_exponent_le (by norm_num) (by
+      have : (1 : ℝ) ≤ (α : ℝ) := by exact_mod_cast hα_pos
+      linarith)
+  have hgeom : ∑ k ∈ Finset.Icc k₀ Kmax, r ^ k ≤ 2 * r ^ k₀ := by
+    have h1 : (1 - r) * ∑ k ∈ Finset.Icc k₀ Kmax, r ^ k = r ^ k₀ - r ^ (Kmax + 1) := by
+      have hsub : ∀ m : ℕ, (1 - r) * ∑ k ∈ Finset.Icc k₀ (k₀ + m), r ^ k = r ^ k₀ - r ^ (k₀ + m + 1) := by
+        intro m
+        induction m with
+        | zero => simp [pow_succ]; ring
+        | succ m ih =>
+          rw [show k₀ + (m + 1) = (k₀ + m) + 1 by omega,
+            Finset.sum_Icc_succ_top (by omega : k₀ ≤ k₀ + m + 1), mul_add, ih]
+          rw [pow_succ]; ring
+      have := hsub (Kmax - k₀)
+      rwa [Nat.add_sub_of_le hk₀_le_K] at this
+    have h2 : (1 - r) * ∑ k ∈ Finset.Icc k₀ Kmax, r ^ k ≤ r ^ k₀ := by
+      rw [h1]; linarith [pow_nonneg (le_of_lt hr_pos) (Kmax + 1)]
+    have h1r : (1 : ℝ) / 2 ≤ 1 - r := by linarith
+    have hsum_nn : 0 ≤ ∑ k ∈ Finset.Icc k₀ Kmax, r ^ k :=
+      Finset.sum_nonneg fun _ _ => pow_nonneg (le_of_lt hr_pos) _
+    nlinarith
+  have hrk₀_le : r ^ k₀ ≤ (2 : ℝ) ^ α * Rstar ^ (-(α : ℝ)) := by
+    have hlt : Rstar < (2 : ℝ) ^ (k₀ + 1) := by
+      have h1 : Real.log Rstar < ((k₀ + 1 : ℕ) : ℝ) * Real.log 2 := by
+        have := Nat.lt_floor_add_one (Real.log Rstar / Real.log 2)
+        push_cast; exact (div_lt_iff₀ hlog2_pos).mp this
+      rw [← Real.rpow_natCast 2 (k₀ + 1), Real.rpow_def_of_pos (by norm_num : (0 : ℝ) < 2)]
+      calc Rstar = Real.exp (Real.log Rstar) := (Real.exp_log (by linarith)).symm
+        _ < Real.exp (Real.log 2 * ((k₀ + 1 : ℕ) : ℝ)) := Real.exp_lt_exp.mpr (by linarith)
+    have hdiv : Rstar / 2 ≤ (2 : ℝ) ^ k₀ := by
+      rw [pow_succ] at hlt; linarith
+    have hpow : ((2 : ℝ) ^ k₀) ^ (-(α : ℝ)) ≤ (Rstar / 2) ^ (-(α : ℝ)) :=
+      Real.rpow_le_rpow_of_nonpos (by linarith) hdiv (neg_nonpos.mpr (Nat.cast_nonneg α))
+    have hL : r ^ k₀ = ((2 : ℝ) ^ k₀) ^ (-(α : ℝ)) := by
+      dsimp only [r]
+      rw [← Real.rpow_natCast ((2 : ℝ) ^ (-(α : ℝ))) k₀, ← Real.rpow_mul (by norm_num : (0 : ℝ) ≤ 2),
+        ← Real.rpow_natCast 2 k₀, ← Real.rpow_mul (by norm_num : (0 : ℝ) ≤ 2), mul_comm]
+    have hR : (Rstar / 2) ^ (-(α : ℝ)) = (2 : ℝ) ^ α * Rstar ^ (-(α : ℝ)) := by
+      rw [Real.div_rpow (by linarith) (by norm_num : (0 : ℝ) ≤ 2),
+        Real.rpow_neg (by norm_num : (0 : ℝ) ≤ 2), div_inv_eq_mul, Real.rpow_natCast, mul_comm]
+    rw [hL, ← hR]; exact hpow
+  -- Union bound over `k ∈ Icc k₀ Kmax`:
+  have hSord_card : (S_ord.ncard : ℝ) ≤ ∑ k ∈ Finset.Icc k₀ Kmax, ((Shell k).ncard : ℝ) := by
+    have h1 : S_ord.ncard ≤ (⋃ k ∈ Finset.Icc k₀ Kmax, Shell k).ncard :=
+      Set.ncard_le_ncard hSord_sub ((Finset.Icc k₀ Kmax).finite_toSet.biUnion fun k _ => hShell_fin k)
+    have hbi_eq : (⋃ k ∈ Finset.Icc k₀ Kmax, Shell k) =
+        (((Finset.Icc k₀ Kmax).biUnion fun k => (hShell_fin k).toFinset) : Set (Fin (n + 1) → 𝓞 K)) := by
+      ext F; simp
+    have h2 : (⋃ k ∈ Finset.Icc k₀ Kmax, Shell k).ncard ≤ ∑ k ∈ Finset.Icc k₀ Kmax, (Shell k).ncard := by
+      rw [hbi_eq, Set.ncard_coe_finset]
+      calc ((Finset.Icc k₀ Kmax).biUnion fun k => (hShell_fin k).toFinset).card
+          ≤ ∑ k ∈ Finset.Icc k₀ Kmax, (hShell_fin k).toFinset.card := Finset.card_biUnion_le
+        _ = ∑ k ∈ Finset.Icc k₀ Kmax, (Shell k).ncard := by
+            refine Finset.sum_congr rfl fun k _ => ?_
+            rw [← Set.ncard_coe_finset, Set.Finite.coe_toFinset]
+    exact_mod_cast (h1.trans h2)
+  have hR₀_pow : R₀ ^ (d * n) = C_R ^ (d * n) * X ^ (d * n) := by
+    dsimp only [R₀, C_R]; rw [mul_pow]
+  calc (S.ncard : ℝ)
+      ≤ 2 * (S_ord.ncard : ℝ) := hS_le_2
+    _ ≤ 2 * ∑ k ∈ Finset.Icc k₀ Kmax, ((Shell k).ncard : ℝ) :=
+        mul_le_mul_of_nonneg_left hSord_card (by norm_num)
+    _ ≤ 2 * ∑ k ∈ Finset.Icc k₀ Kmax,
+          ((3 : ℝ) ^ (d * (n + 2)) * (2 : ℝ) ^ (2 * d) * R₀ ^ (d * n) * r ^ k) :=
+        mul_le_mul_of_nonneg_left (Finset.sum_le_sum hShell_bd) (by norm_num)
+    _ = 2 * ((3 : ℝ) ^ (d * (n + 2)) * (2 : ℝ) ^ (2 * d) * R₀ ^ (d * n)) *
+          ∑ k ∈ Finset.Icc k₀ Kmax, r ^ k := by
+        rw [← Finset.mul_sum]; ring
+    _ ≤ 2 * ((3 : ℝ) ^ (d * (n + 2)) * (2 : ℝ) ^ (2 * d) * R₀ ^ (d * n)) * (2 * r ^ k₀) :=
+        mul_le_mul_of_nonneg_left hgeom (by positivity)
+    _ ≤ 2 * ((3 : ℝ) ^ (d * (n + 2)) * (2 : ℝ) ^ (2 * d) * R₀ ^ (d * n)) *
+          (2 * ((2 : ℝ) ^ α * Rstar ^ (-(α : ℝ)))) :=
+        mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_left hrk₀_le (by norm_num)) (by positivity)
+    _ = C₁ * Rstar ^ (-((d * (n - 2) : ℕ) : ℝ)) * X ^ (d * n) := by
+        rw [hR₀_pow]; dsimp only [C₁, α]; rw [pow_add]; ring
+
+/-- Section 3, Proposition 3.1(2): for `n ≥ 3`, `h ≠ 0`, `ε > 0`, `X ≥ 1`, and
+`Y > R₀ := 2 n |h|^n X`, at most `C₂ * X^d * Y^d * (X * Y^n)^ε` forms `F ∈ ℱ_n(X)` admit a
+solution `(x₁, x₂)` with `R₀ < max |x₁| |x₂| ≤ Y`. -/
+theorem prop_3_1_medium {K : Type} [Field K] [NumberField K]
+    (hK : IsQOrImaginaryQuadratic K) (ι : K →+* ℂ)
+    {n : ℕ} (hn : 3 ≤ n) {h : 𝓞 K} (hh : h ≠ 0) {ε : ℝ} (hε : 0 < ε) :
+    let d := Module.finrank ℚ K
+    ∃ C₂ : ℝ, 0 < C₂ ∧ ∀ (X Y : ℝ), 1 ≤ X → 1 ≤ Y →
+      let R₀ : ℝ := 2 * (n : ℝ) * ‖ι (h : K)‖ ^ n * X
+      let S : Set (Fin (n + 1) → 𝓞 K) :=
+        {F ∈ formsSet ι n X | ∃ x₁ x₂ : 𝓞 K, evalForm F x₁ x₂ = h ∧
+          R₀ < max ‖ι (x₁ : K)‖ ‖ι (x₂ : K)‖ ∧ max ‖ι (x₁ : K)‖ ‖ι (x₂ : K)‖ ≤ Y}
+      S.Finite ∧ (S.ncard : ℝ) ≤ C₂ * X ^ d * Y ^ d * (X * Y ^ n) ^ ε := by
+  classical
+  intro d
+  have hd_pos : 0 < d := finrank_pos_of_isQOrIQ hK
+  have hd_pos_r : (0 : ℝ) < (d : ℝ) := by exact_mod_cast hd_pos
+  have hh_ge1 : 1 ≤ ‖ι (h : K)‖ := one_le_norm_of_ne_zero hK ι hh
+  obtain ⟨C_τ, hCτ_pos, hτ⟩ := tauIdeal_bound hK ι (show 0 < ε / (d : ℝ) by positivity)
+  let C_M : ℝ := 1 + ‖ι (h : K)‖
+  let C₂ : ℝ := 2 * ((3 * ‖ι (h : K)‖) ^ d * (3 : ℝ) ^ d +
+    (3 : ℝ) ^ (3 * d) * C_τ * C_M ^ ε)
+  refine ⟨C₂, by positivity, ?_⟩
+  intro X Y hX hY R₀ S
+  have hS_fin : S.Finite := (formsSet_finite hK ι n X).subset fun _ hF => hF.1
+  refine ⟨hS_fin, ?_⟩
+  -- Restrict to `S_ord` with `‖ι x₁‖ ≤ ‖ι x₂‖` and `R₀ < ‖ι x₂‖ ≤ Y` (factor of `2`).
+  let S_ord : Set (Fin (n + 1) → 𝓞 K) :=
+    {F ∈ formsSet ι n X | ∃ x₁ x₂ : 𝓞 K, evalForm F x₁ x₂ = h ∧
+      ‖ι (x₁ : K)‖ ≤ ‖ι (x₂ : K)‖ ∧ R₀ < ‖ι (x₂ : K)‖ ∧ ‖ι (x₂ : K)‖ ≤ Y}
+  have hSord_fin : S_ord.Finite := (formsSet_finite hK ι n X).subset fun _ hF => hF.1
+  have hS_sub : S ⊆ S_ord ∪ swapForm '' S_ord := by
+    intro F hF
+    rcases hF.2 with ⟨x₁, x₂, heval, hgt, hle⟩
+    by_cases h12 : ‖ι (x₁ : K)‖ ≤ ‖ι (x₂ : K)‖
+    · left
+      rw [max_eq_right h12] at hgt hle
+      exact ⟨hF.1, x₁, x₂, heval, h12, hgt, hle⟩
+    · right; push Not at h12
+      rw [max_eq_left (le_of_lt h12)] at hgt hle
+      refine ⟨swapForm F, ⟨swapForm_mem_formsSet ι hF.1, x₂, x₁, ?_, le_of_lt h12, hgt, hle⟩,
+        swapForm_invol F⟩
+      rw [evalForm_swapForm]; exact heval
+  have hS_le_2 : (S.ncard : ℝ) ≤ 2 * (S_ord.ncard : ℝ) := by
+    have h1 := Set.ncard_le_ncard hS_sub (hSord_fin.union (hSord_fin.image swapForm))
+    have h2 := Set.ncard_union_le S_ord (swapForm '' S_ord)
+    have h3 : (swapForm '' S_ord).ncard ≤ S_ord.ncard := Set.ncard_image_le hSord_fin
+    have h4 : S.ncard ≤ 2 * S_ord.ncard := by omega
+    exact_mod_cast h4
+  -- Key uniqueness: for `(x₁, x₂)` with `‖ι x₁‖ ≤ ‖ι x₂‖` and `R₀ < ‖ι x₂‖`, at most ONE `F ∈ ℱ_n(X)` has `F(x₁, x₂) = h`!
+  have huniq : ∀ {F₁ F₂ : Fin (n + 1) → 𝓞 K} {x₁ x₂ : 𝓞 K},
+      F₁ ∈ formsSet ι n X → F₂ ∈ formsSet ι n X →
+      evalForm F₁ x₁ x₂ = h → evalForm F₂ x₁ x₂ = h →
+      ‖ι (x₁ : K)‖ ≤ ‖ι (x₂ : K)‖ → R₀ < ‖ι (x₂ : K)‖ → F₁ = F₂ := by
+    intro F₁ F₂ x₁ x₂ hF₁ hF₂ hev₁ hev₂ h12 hgt
+    have hx₂_ne : x₂ ≠ 0 := by
+      intro h0; rw [h0] at hgt; simp only [map_zero, norm_zero] at hgt
+      have : (0 : ℝ) < R₀ := by dsimp only [R₀]; positivity
+      linarith
+    obtain ⟨B, hB0, hBi, hBn⟩ :=
+      zero_ideal_diff_factorization (by omega : 1 ≤ n) x₁ x₂ h F₁ F₂ hev₁ hev₂
+    have hc_le : ∀ j : Fin (n + 1), ‖ι ((F₂ j - F₁ j : 𝓞 K) : K)‖ ≤ 2 * X := by
+      intro j
+      have hj2 : ‖ι (F₂ j : K)‖ ≤ X :=
+        (Finset.le_sup' (f := fun m : Fin (n + 1) => ‖ι (F₂ m : K)‖) (Finset.mem_univ j)).trans hF₂
+      have hj1 : ‖ι (F₁ j : K)‖ ≤ X :=
+        (Finset.le_sup' (f := fun m : Fin (n + 1) => ‖ι (F₁ m : K)‖) (Finset.mem_univ j)).trans hF₁
+      calc ‖ι ((F₂ j - F₁ j : 𝓞 K) : K)‖
+          = ‖ι (F₂ j : K) - ι (F₁ j : K)‖ := by simp
+        _ ≤ ‖ι (F₂ j : K)‖ + ‖ι (F₁ j : K)‖ := norm_sub_le _ _
+        _ ≤ 2 * X := by linarith
+    have hB_zero : ∀ i : Fin n, B i = 0 := by
+      intro i
+      by_contra hne
+      have hge1 : 1 ≤ ‖ι (B i : K)‖ := one_le_norm_of_ne_zero hK ι hne
+      have hbd := zero_ideal_B_norm_le ι (by omega) hx₂_ne h12 (by linarith) hc_le hB0 hBi i
+      have hi_le : ((i.1 : ℝ) + 1) ≤ (n : ℝ) := by exact_mod_cast (show i.1 + 1 ≤ n by omega)
+      have hlt1 : ‖ι (B i : K)‖ < 1 := by
+        calc ‖ι (B i : K)‖
+            ≤ 2 * ((i.1 : ℝ) + 1) * ‖ι (h : K)‖ ^ n * X / ‖ι (x₂ : K)‖ := hbd
+          _ ≤ 2 * (n : ℝ) * ‖ι (h : K)‖ ^ n * X / ‖ι (x₂ : K)‖ := by
+              refine div_le_div_of_nonneg_right ?_ (norm_nonneg _)
+              have : 0 ≤ ‖ι (h : K)‖ ^ n * X := by positivity
+              nlinarith
+          _ = R₀ / ‖ι (x₂ : K)‖ := rfl
+          _ < 1 := by
+              have hR₀_pos : (0 : ℝ) < R₀ := by dsimp only [R₀]; positivity
+              exact (div_lt_one (by linarith)).mpr hgt
+      linarith
+    have h0_eq : h ^ n * (F₂ 0 - F₁ 0) = 0 := by rw [← hB0, hB_zero, mul_zero]
+    have hi_eq : ∀ i : ℕ, (hi : 1 ≤ i) → (hin : i < n) →
+        h ^ n * (F₂ ⟨i, by omega⟩ - F₁ ⟨i, by omega⟩) = 0 := by
+      intro i hi hin; rw [← hBi i hi hin, hB_zero, hB_zero, mul_zero, mul_zero, sub_zero]
+    have hn_eq : h ^ n * (F₂ ⟨n, Nat.lt_succ_self n⟩ - F₁ ⟨n, Nat.lt_succ_self n⟩) = 0 := by
+      rw [← hBn, hB_zero, mul_zero]
+    exact (zero_ideal_B_injective (by omega : 1 ≤ n) (x₁ := x₁) (x₂ := x₂) hh F₁ F₂ F₁ (B := 0)
+      (by simpa using h0_eq.symm)
+      (fun i hi hin => by simpa using (hi_eq i hi hin).symm)
+      (by simpa using hn_eq.symm)
+      (by simp) (fun _ _ _ => by simp) (by simp)).symm
+  -- Split `S_ord` into `S_zero` (`F 0 * x₁^n = h`) and `S_nz` (`F 0 * x₁^n ≠ h`).
+  let SFin := hSord_fin.toFinset
+  have hex_sol : ∀ F : {F // F ∈ SFin}, ∃ x₁ x₂ : 𝓞 K, evalForm F.1 x₁ x₂ = h ∧
+      ‖ι (x₁ : K)‖ ≤ ‖ι (x₂ : K)‖ ∧ R₀ < ‖ι (x₂ : K)‖ ∧ ‖ι (x₂ : K)‖ ≤ Y :=
+    fun F => (hSord_fin.mem_toFinset.mp F.2).2
+  choose x1of x2of hx_spec using hex_sol
+  have hx_dvd : ∀ F : {F // F ∈ SFin}, x2of F ∣ F.1 0 * (x1of F) ^ n - h := by
+    intro F
+    refine ⟨-(∑ j : Fin n, F.1 j.succ * (x1of F) ^ (n - 1 - j.1) * (x2of F) ^ j.1), ?_⟩
+    have hev := (hx_spec F).1
+    rw [evalForm, Fin.sum_univ_succ] at hev
+    simp only [Fin.val_zero, Nat.sub_zero, pow_zero, mul_one] at hev
+    have hsum : x2of F * (∑ j : Fin n, F.1 j.succ * (x1of F) ^ (n - 1 - j.1) * (x2of F) ^ j.1) =
+        ∑ j : Fin n, F.1 j.succ * (x1of F) ^ (n - j.succ.1) * (x2of F) ^ j.succ.1 := by
+      rw [Finset.mul_sum]
+      refine Finset.sum_congr rfl fun j _ => ?_
+      simp only [Fin.val_succ, pow_succ]
+      rw [show n - (j.1 + 1) = n - 1 - j.1 by omega]; ring
+    rw [mul_neg, hsum]
+    linear_combination hev
+  let S0 := SFin.attach.filter (fun F => F.1 0 * (x1of F) ^ n - h = 0)
+  let S1 := SFin.attach.filter (fun F => F.1 0 * (x1of F) ^ n - h ≠ 0)
+  have hSord_split : S_ord.ncard = S0.card + S1.card := by
+    have h1 : S_ord.ncard = SFin.attach.card := by
+      rw [Finset.card_attach, ← Set.ncard_coe_finset, Set.Finite.coe_toFinset]
+    rw [h1, ← Finset.card_filter_add_card_filter_not (fun F : {F // F ∈ SFin} => F.1 0 * (x1of F) ^ n - h = 0)]
+  -- Bound `S0`: `(x1of F, x2of F)` is injective on `SFin.attach`, and `x1of F ∣ h` implies `‖ι x₁‖ ≤ ‖ι h‖`!
+  have hpair_inj : Function.Injective (fun F : {F // F ∈ SFin} => (x1of F, x2of F)) := by
+    intro F₁ F₂ hEq
+    rw [Prod.mk.injEq] at hEq
+    have h1 := hx_spec F₁
+    have h2 := hx_spec F₂
+    rw [hEq.1, hEq.2] at h1
+    exact Subtype.ext (huniq (hSord_fin.mem_toFinset.mp F₁.2).1 (hSord_fin.mem_toFinset.mp F₂.2).1
+      h1.1 h2.1 h2.2.1 h2.2.2.1)
+  have hS0_bd : (S0.card : ℝ) ≤ (3 * ‖ι (h : K)‖) ^ d * (3 * Y) ^ d := by
+    have hsub : (S0.image (fun F => (x1of F, x2of F)) : Set (𝓞 K × 𝓞 K)) ⊆
+        ballSet ι ‖ι (h : K)‖ ×ˢ ballSet ι Y := by
+      intro p hp
+      rcases Finset.mem_image.mp (Finset.mem_coe.mp hp) with ⟨F, hF, rfl⟩
+      have hM0 : F.1 0 * (x1of F) ^ n = h := sub_eq_zero.mp (Finset.mem_filter.mp hF).2
+      have hx1_ne : x1of F ≠ 0 := by
+        intro h0; rw [h0, zero_pow (by omega), mul_zero] at hM0; exact hh hM0.symm
+      have hF0_ne : F.1 0 ≠ 0 := by
+        intro h0; rw [h0, zero_mul] at hM0; exact hh hM0.symm
+      have hF0_ge1 : 1 ≤ ‖ι (F.1 0 : K)‖ := one_le_norm_of_ne_zero hK ι hF0_ne
+      have hx1_ge1 : 1 ≤ ‖ι (x1of F : K)‖ := one_le_norm_of_ne_zero hK ι hx1_ne
+      have hnorm : ‖ι (F.1 0 : K)‖ * ‖ι (x1of F : K)‖ ^ n = ‖ι (h : K)‖ := by
+        have := congrArg (fun z : 𝓞 K => ‖ι (z : K)‖) hM0
+        simpa [map_mul, map_pow, norm_mul, norm_pow] using this
+      have hx1_le : ‖ι (x1of F : K)‖ ≤ ‖ι (h : K)‖ := by
+        have hpow : ‖ι (x1of F : K)‖ ≤ ‖ι (x1of F : K)‖ ^ n :=
+          le_self_pow₀ hx1_ge1 (by omega)
+        have hmul : ‖ι (x1of F : K)‖ ^ n ≤ ‖ι (F.1 0 : K)‖ * ‖ι (x1of F : K)‖ ^ n :=
+          le_mul_of_one_le_left (by positivity) hF0_ge1
+        linarith
+      exact ⟨hx1_le, (hx_spec F).2.2.2⟩
+    have hB1 := ballSet_finite hK ι ‖ι (h : K)‖
+    have hB2 := ballSet_finite hK ι Y
+    have hnc : S0.card ≤ (ballSet ι ‖ι (h : K)‖).ncard * (ballSet ι Y).ncard := by
+      rw [← Finset.card_image_of_injective S0 hpair_inj, ← Set.ncard_coe_finset, ← Set.ncard_prod]
+      exact Set.ncard_le_ncard hsub (hB1.prod hB2)
+    calc (S0.card : ℝ)
+        ≤ ((ballSet ι ‖ι (h : K)‖).ncard : ℝ) * ((ballSet ι Y).ncard : ℝ) := by exact_mod_cast hnc
+      _ ≤ (3 * ‖ι (h : K)‖) ^ d * (3 * Y) ^ d :=
+          mul_le_mul (ballCount_le_three_pow hK ι hh_ge1) (ballCount_le_three_pow hK ι hY)
+            (Nat.cast_nonneg _) (by positivity)
+  -- Bound `S1`: fiber over `(F.1 0, x1of F) ∈ ballSet ι X × ballSet ι Y`; each `x2of F ∣ M ≠ 0`!
+  have hS1_bd : (S1.card : ℝ) ≤
+      (3 * X) ^ d * (3 * Y) ^ d * ((3 : ℝ) ^ d * C_τ * (C_M * (X * Y ^ n)) ^ ε) := by
+    let Base := S1.image (fun F => (F.1 0, x1of F))
+    have hBase_sub : (Base : Set (𝓞 K × 𝓞 K)) ⊆ ballSet ι X ×ˢ ballSet ι Y := by
+      intro p hp
+      rcases Finset.mem_image.mp (Finset.mem_coe.mp hp) with ⟨F, _, rfl⟩
+      have hF0 : ‖ι (F.1 0 : K)‖ ≤ X :=
+        (Finset.le_sup' (f := fun m : Fin (n + 1) => ‖ι (F.1 m : K)‖) (Finset.mem_univ 0)).trans
+          (hSord_fin.mem_toFinset.mp F.2).1
+      have hx1 : ‖ι (x1of F : K)‖ ≤ Y := (hx_spec F).2.1.trans (hx_spec F).2.2.2
+      exact ⟨hF0, hx1⟩
+    have hBase_card : (Base.card : ℝ) ≤ (3 * X) ^ d * (3 * Y) ^ d := by
+      have hBX := ballSet_finite hK ι X
+      have hBY := ballSet_finite hK ι Y
+      have hnc : Base.card ≤ (ballSet ι X).ncard * (ballSet ι Y).ncard := by
+        rw [← Set.ncard_coe_finset, ← Set.ncard_prod]
+        exact Set.ncard_le_ncard hBase_sub (hBX.prod hBY)
+      calc (Base.card : ℝ)
+          ≤ ((ballSet ι X).ncard : ℝ) * ((ballSet ι Y).ncard : ℝ) := by exact_mod_cast hnc
+        _ ≤ (3 * X) ^ d * (3 * Y) ^ d :=
+            mul_le_mul (ballCount_le_three_pow hK ι hX) (ballCount_le_three_pow hK ι hY)
+              (Nat.cast_nonneg _) (by positivity)
+    have hfib_S1 : ∀ p ∈ Base,
+        ((S1.filter (fun F => (F.1 0, x1of F) = p)).card : ℝ) ≤
+          (3 : ℝ) ^ d * C_τ * (C_M * (X * Y ^ n)) ^ ε := by
+      intro p hp
+      rcases Finset.mem_image.mp hp with ⟨F₀, hF₀, rfl⟩
+      let a₀ := F₀.1 0
+      let x₁ := x1of F₀
+      let M : 𝓞 K := a₀ * x₁ ^ n - h
+      have hM_ne : M ≠ 0 := (Finset.mem_filter.mp hF₀).2
+      have hM_norm : ‖ι (M : K)‖ ≤ C_M * (X * Y ^ n) := by
+        have ha₀ : ‖ι (a₀ : K)‖ ≤ X :=
+          (Finset.le_sup' (f := fun m : Fin (n + 1) => ‖ι (F₀.1 m : K)‖) (Finset.mem_univ 0)).trans
+            (hSord_fin.mem_toFinset.mp F₀.2).1
+        have hx₁ : ‖ι (x₁ : K)‖ ≤ Y := (hx_spec F₀).2.1.trans (hx_spec F₀).2.2.2
+        have hXY_ge1 : 1 ≤ X * Y ^ n := one_le_mul_of_one_le_of_one_le hX (one_le_pow₀ hY)
+        calc ‖ι (M : K)‖
+            = ‖ι (a₀ : K) * ι (x₁ : K) ^ n - ι (h : K)‖ := by dsimp only [M]; simp
+          _ ≤ ‖ι (a₀ : K) * ι (x₁ : K) ^ n‖ + ‖ι (h : K)‖ := norm_sub_le _ _
+          _ = ‖ι (a₀ : K)‖ * ‖ι (x₁ : K)‖ ^ n + ‖ι (h : K)‖ := by rw [norm_mul, norm_pow]
+          _ ≤ X * Y ^ n + ‖ι (h : K)‖ := by
+              have h1 := mul_le_mul ha₀ (pow_le_pow_left₀ (norm_nonneg _) hx₁ n) (by positivity) (by linarith)
+              linarith
+          _ ≤ X * Y ^ n + ‖ι (h : K)‖ * (X * Y ^ n) := by
+              nlinarith [norm_nonneg (ι (h : K))]
+          _ = C_M * (X * Y ^ n) := by dsimp only [C_M]; ring
+      let Fib := S1.filter (fun F => (F.1 0, x1of F) = (a₀, x₁))
+      -- Map each `F ∈ Fib` to `Ideal.span {x2of F}`, which divides `Ideal.span {M}`!
+      let IdImg := Fib.image (fun F => Ideal.span ({x2of F} : Set (𝓞 K)))
+      have hId_sub : (IdImg : Set (Ideal (𝓞 K))) ⊆ {J : Ideal (𝓞 K) | J ∣ Ideal.span ({M} : Set (𝓞 K))} := by
+        intro J hJ
+        rcases Finset.mem_image.mp (Finset.mem_coe.mp hJ) with ⟨F, hF, rfl⟩
+        have hpeq := (Finset.mem_filter.mp hF).2
+        rw [Prod.mk.injEq] at hpeq
+        have hdvd : x2of F ∣ M := by
+          have := hx_dvd F
+          rwa [hpeq.1, hpeq.2] at this
+        exact Ideal.dvd_iff_le.mpr (Ideal.span_singleton_le_span_singleton.mpr hdvd)
+      have hspanM_ne : Ideal.span ({M} : Set (𝓞 K)) ≠ ⊥ := by
+        intro h0; exact hM_ne (Ideal.span_singleton_eq_bot.mp h0)
+      obtain ⟨hdiv_fin, hdiv_bd⟩ := hτ (Ideal.span ({M} : Set (𝓞 K))) hspanM_ne
+      have hId_card : (IdImg.card : ℝ) ≤ C_τ * (C_M * (X * Y ^ n)) ^ ε := by
+        have hnc : IdImg.card ≤ ({J : Ideal (𝓞 K) | J ∣ Ideal.span ({M} : Set (𝓞 K))}).ncard := by
+          rw [← Set.ncard_coe_finset]; exact Set.ncard_le_ncard hId_sub hdiv_fin
+        have hnorm_eq : (Ideal.absNorm (Ideal.span ({M} : Set (𝓞 K))) : ℝ) = ‖ι (M : K)‖ ^ d :=
+          (norm_pow_finrank_eq_absNorm_span hK ι M).symm
+        have hrpow_eq : (‖ι (M : K)‖ ^ d) ^ (ε / (d : ℝ)) = ‖ι (M : K)‖ ^ ε := by
+          rw [← Real.rpow_natCast ‖ι (M : K)‖ d, ← Real.rpow_mul (norm_nonneg _),
+            mul_div_cancel₀ _ (ne_of_gt hd_pos_r)]
+        calc (IdImg.card : ℝ)
+            ≤ (({J : Ideal (𝓞 K) | J ∣ Ideal.span ({M} : Set (𝓞 K))}).ncard : ℝ) := by exact_mod_cast hnc
+          _ ≤ C_τ * (Ideal.absNorm (Ideal.span ({M} : Set (𝓞 K))) : ℝ) ^ (ε / (d : ℝ)) := hdiv_bd
+          _ = C_τ * ‖ι (M : K)‖ ^ ε := by rw [hnorm_eq, hrpow_eq]
+          _ ≤ C_τ * (C_M * (X * Y ^ n)) ^ ε :=
+              mul_le_mul_of_nonneg_left (Real.rpow_le_rpow (norm_nonneg _) hM_norm (le_of_lt hε)) (le_of_lt hCτ_pos)
+      -- Each ideal fiber `{F ∈ Fib | span {x2of F} = J}` has size `≤ (ballSet ι 1).ncard ≤ 3^d`!
+      have hJ_fib : ∀ J ∈ IdImg,
+          ((Fib.filter (fun F => Ideal.span ({x2of F} : Set (𝓞 K)) = J)).card : ℝ) ≤ (3 : ℝ) ^ d := by
+        intro J hJ
+        rcases Finset.mem_image.mp hJ with ⟨F₁, hF₁, rfl⟩
+        let JFib := Fib.filter (fun F => Ideal.span ({x2of F} : Set (𝓞 K)) = Ideal.span ({x2of F₁} : Set (𝓞 K)))
+        have hx2_1_ne : x2of F₁ ≠ 0 := by
+          intro h0
+          have hgt := (hx_spec F₁).2.2.1
+          rw [h0] at hgt; simp only [map_zero, norm_zero] at hgt
+          have : (0 : ℝ) < R₀ := by dsimp only [R₀]; positivity
+          linarith
+        -- For every `F ∈ JFib`, `x2of F = u * x2of F₁` for a unit `u ∈ ballSet ι 1`!
+        have hex_u : ∀ F : {F // F ∈ JFib}, ∃ u : 𝓞 K, x2of F.1 = u * x2of F₁ ∧ u ∈ ballSet ι 1 := by
+          intro F
+          have hsp := (Finset.mem_filter.mp F.2).2
+          have hd1 : x2of F₁ ∣ x2of F.1 :=
+            Ideal.span_singleton_le_span_singleton.mp (le_of_eq hsp)
+          have hd2 : x2of F.1 ∣ x2of F₁ :=
+            Ideal.span_singleton_le_span_singleton.mp (le_of_eq hsp.symm)
+          rcases hd1 with ⟨u, hu⟩
+          rcases hd2 with ⟨v, hv⟩
+          have huv : u * v = 1 := by
+            have h1 : x2of F₁ * (u * v) = x2of F₁ * 1 := by rw [← mul_assoc, ← hu, ← hv, mul_one]
+            exact mul_left_cancel₀ hx2_1_ne h1
+          have hu_norm : ‖ι (u : K)‖ = 1 := by
+            have hu_ne : u ≠ 0 := fun h0 => by rw [h0, zero_mul] at huv; exact zero_ne_one huv
+            have hv_ne : v ≠ 0 := fun h0 => by rw [h0, mul_zero] at huv; exact zero_ne_one huv
+            have h1 : 1 ≤ ‖ι (u : K)‖ := one_le_norm_of_ne_zero hK ι hu_ne
+            have h2 : 1 ≤ ‖ι (v : K)‖ := one_le_norm_of_ne_zero hK ι hv_ne
+            have hprod : ‖ι (u : K)‖ * ‖ι (v : K)‖ = 1 := by
+              have := congrArg (fun z : 𝓞 K => ‖ι (z : K)‖) huv
+              simpa [map_mul, norm_mul] using this
+            nlinarith
+          exact ⟨u, by rw [hu, mul_comm], by change ‖ι (u : K)‖ ≤ 1; linarith⟩
+        choose uof huof using hex_u
+        have hu_inj : Function.Injective uof := by
+          intro F₂ F₃ hEq
+          have hx2_eq : x2of F₂.1 = x2of F₃.1 := by
+            rw [(huof F₂).1, (huof F₃).1, hEq]
+          have hx1_eq : x1of F₂.1 = x1of F₃.1 := by
+            have h2 := (Finset.mem_filter.mp (Finset.mem_filter.mp F₂.2).1).2
+            have h3 := (Finset.mem_filter.mp (Finset.mem_filter.mp F₃.2).1).2
+            rw [Prod.mk.injEq] at h2 h3
+            exact h2.2.trans h3.2.symm
+          exact Subtype.ext (hpair_inj (Prod.ext hx1_eq hx2_eq))
+        have hsub_B1 : (JFib.attach.image uof : Set (𝓞 K)) ⊆ ballSet ι 1 := by
+          intro u hu
+          rcases Finset.mem_image.mp (Finset.mem_coe.mp hu) with ⟨F, _, rfl⟩
+          exact (huof F).2
+        have hnc : JFib.card ≤ (ballSet ι 1).ncard := by
+          rw [← Finset.card_attach, ← Finset.card_image_of_injective _ hu_inj, ← Set.ncard_coe_finset]
+          exact Set.ncard_le_ncard hsub_B1 (ballSet_finite hK ι 1)
+        calc (JFib.card : ℝ)
+            ≤ ((ballSet ι 1).ncard : ℝ) := by exact_mod_cast hnc
+          _ ≤ (3 * 1) ^ d := ballCount_le_three_pow hK ι le_rfl
+          _ = (3 : ℝ) ^ d := by ring
+      have hFib_sum : (Fib.card : ℝ) =
+          ∑ J ∈ IdImg, ((Fib.filter (fun F => Ideal.span ({x2of F} : Set (𝓞 K)) = J)).card : ℝ) := by
+        rw [Finset.card_eq_sum_card_fiberwise (f := fun F => Ideal.span ({x2of F} : Set (𝓞 K)))
+          (t := IdImg) (fun F hF => Finset.mem_image_of_mem _ hF), Nat.cast_sum]
+      calc (Fib.card : ℝ)
+          ≤ ∑ _J ∈ IdImg, (3 : ℝ) ^ d := by rw [hFib_sum]; exact Finset.sum_le_sum hJ_fib
+        _ = (IdImg.card : ℝ) * (3 : ℝ) ^ d := by rw [Finset.sum_const, nsmul_eq_mul]
+        _ ≤ (C_τ * (C_M * (X * Y ^ n)) ^ ε) * (3 : ℝ) ^ d :=
+            mul_le_mul_of_nonneg_right hId_card (by positivity)
+        _ = (3 : ℝ) ^ d * C_τ * (C_M * (X * Y ^ n)) ^ ε := by ring
+    have hS1_sum : (S1.card : ℝ) =
+        ∑ p ∈ Base, ((S1.filter (fun F => (F.1 0, x1of F) = p)).card : ℝ) := by
+      rw [Finset.card_eq_sum_card_fiberwise (f := fun F => (F.1 0, x1of F))
+        (t := Base) (fun F hF => Finset.mem_image_of_mem _ hF), Nat.cast_sum]
+    calc (S1.card : ℝ)
+        ≤ ∑ _p ∈ Base, ((3 : ℝ) ^ d * C_τ * (C_M * (X * Y ^ n)) ^ ε) := by
+          rw [hS1_sum]; exact Finset.sum_le_sum hfib_S1
+      _ = (Base.card : ℝ) * ((3 : ℝ) ^ d * C_τ * (C_M * (X * Y ^ n)) ^ ε) := by
+          rw [Finset.sum_const, nsmul_eq_mul]
+      _ ≤ ((3 * X) ^ d * (3 * Y) ^ d) * ((3 : ℝ) ^ d * C_τ * (C_M * (X * Y ^ n)) ^ ε) :=
+          mul_le_mul_of_nonneg_right hBase_card (by positivity)
+  -- Combine `S0` and `S1`!
+  have hXY_ge1 : 1 ≤ X * Y ^ n := one_le_mul_of_one_le_of_one_le hX (one_le_pow₀ hY)
+  have hXY_eps_ge1 : 1 ≤ (X * Y ^ n) ^ ε := Real.one_le_rpow hXY_ge1 (le_of_lt hε)
+  have hX_d_ge1 : 1 ≤ X ^ d := one_le_pow₀ hX
+  have hS0_le : (S0.card : ℝ) ≤
+      (3 * ‖ι (h : K)‖) ^ d * (3 : ℝ) ^ d * X ^ d * Y ^ d * (X * Y ^ n) ^ ε := by
+    calc (S0.card : ℝ)
+        ≤ (3 * ‖ι (h : K)‖) ^ d * (3 * Y) ^ d := hS0_bd
+      _ = (3 * ‖ι (h : K)‖) ^ d * (3 : ℝ) ^ d * 1 * Y ^ d * 1 := by rw [mul_pow]; ring
+      _ ≤ (3 * ‖ι (h : K)‖) ^ d * (3 : ℝ) ^ d * X ^ d * Y ^ d * (X * Y ^ n) ^ ε := by
+          have h1 : (3 * ‖ι (h : K)‖) ^ d * (3 : ℝ) ^ d * 1 * Y ^ d ≤
+              (3 * ‖ι (h : K)‖) ^ d * (3 : ℝ) ^ d * X ^ d * Y ^ d := by
+            have : 0 ≤ (3 * ‖ι (h : K)‖) ^ d * (3 : ℝ) ^ d * Y ^ d := by positivity
+            nlinarith
+          have h2 : 0 ≤ (3 * ‖ι (h : K)‖) ^ d * (3 : ℝ) ^ d * X ^ d * Y ^ d := by positivity
+          nlinarith
+  have hS1_le : (S1.card : ℝ) ≤
+      (3 : ℝ) ^ (3 * d) * C_τ * C_M ^ ε * X ^ d * Y ^ d * (X * Y ^ n) ^ ε := by
+    refine hS1_bd.trans (le_of_eq ?_)
+    rw [Real.mul_rpow (by dsimp only [C_M]; positivity) (by positivity), mul_pow, mul_pow]
+    have h3 : (3 : ℝ) ^ d * (3 : ℝ) ^ d * (3 : ℝ) ^ d = (3 : ℝ) ^ (3 * d) := by
+      rw [← pow_add, ← pow_add]; congr 1; ring
+    calc (3 : ℝ) ^ d * X ^ d * ((3 : ℝ) ^ d * Y ^ d) * ((3 : ℝ) ^ d * C_τ * (C_M ^ ε * (X * Y ^ n) ^ ε))
+        = ((3 : ℝ) ^ d * (3 : ℝ) ^ d * (3 : ℝ) ^ d) * C_τ * C_M ^ ε * X ^ d * Y ^ d * (X * Y ^ n) ^ ε := by ring
+      _ = _ := by rw [h3]
+  have hSord_real : (S_ord.ncard : ℝ) = (S0.card : ℝ) + (S1.card : ℝ) := by
+    exact_mod_cast hSord_split
+  calc (S.ncard : ℝ)
+      ≤ 2 * (S_ord.ncard : ℝ) := hS_le_2
+    _ = 2 * ((S0.card : ℝ) + (S1.card : ℝ)) := by rw [hSord_real]
+    _ ≤ 2 * ((3 * ‖ι (h : K)‖) ^ d * (3 : ℝ) ^ d * X ^ d * Y ^ d * (X * Y ^ n) ^ ε +
+          (3 : ℝ) ^ (3 * d) * C_τ * C_M ^ ε * X ^ d * Y ^ d * (X * Y ^ n) ^ ε) :=
+        mul_le_mul_of_nonneg_left (add_le_add hS0_le hS1_le) (by norm_num)
+    _ = C₂ * X ^ d * Y ^ d * (X * Y ^ n) ^ ε := by dsimp only [C₂]; ring
+
+/-- Combined small-and-medium solution bound from Proposition 3.1:
+for `n ≥ 3`, `h ≠ 0`, `ε > 0`, and all `X, Y ≥ 1`, the number of forms `F ∈ ℱ_n(X)` admitting a
+solution `(x₁, x₂)` with `max |x₁| |x₂| ≤ Y` is `≤ C * (X^(dn) + X^d * Y^d * (X * Y^n)^ε)`. -/
+theorem small_solutions_bound {K : Type} [Field K] [NumberField K]
+    (hK : IsQOrImaginaryQuadratic K) (ι : K →+* ℂ)
+    {n : ℕ} (hn : 3 ≤ n) {h : 𝓞 K} (hh : h ≠ 0) {ε : ℝ} (hε : 0 < ε) :
+    let d := Module.finrank ℚ K
+    ∃ C : ℝ, 0 < C ∧ ∀ (X Y : ℝ), 1 ≤ X → 1 ≤ Y →
+      let S : Set (Fin (n + 1) → 𝓞 K) :=
+        {F ∈ formsSet ι n X | ∃ x₁ x₂ : 𝓞 K, evalForm F x₁ x₂ = h ∧
+          max ‖ι (x₁ : K)‖ ‖ι (x₂ : K)‖ ≤ Y}
+      S.Finite ∧ (S.ncard : ℝ) ≤ C * (X ^ (d * n) + X ^ d * Y ^ d * (X * Y ^ n) ^ ε) := by
+  classical
+  intro d
+  obtain ⟨C₁, hC1_pos, hsmall⟩ := prop_3_1_small hK ι hn hh
+  obtain ⟨C₂, hC2_pos, hmed⟩ := prop_3_1_medium hK ι hn hh hε
+  refine ⟨max C₁ C₂, lt_of_lt_of_le hC1_pos (le_max_left _ _), ?_⟩
+  intro X Y hX hY S
+  have hS_fin : S.Finite := (formsSet_finite hK ι n X).subset fun _ hF => hF.1
+  refine ⟨hS_fin, ?_⟩
+  let R₀ : ℝ := 2 * (n : ℝ) * ‖ι (h : K)‖ ^ n * X
+  have hh_ge1 : 1 ≤ ‖ι (h : K)‖ := one_le_norm_of_ne_zero hK ι hh
+  have hR₀_ge1 : 1 ≤ R₀ := by
+    dsimp only [R₀]
+    have h1 : (1 : ℝ) ≤ (n : ℝ) := by exact_mod_cast (by omega : 1 ≤ n)
+    have h2 : (1 : ℝ) ≤ ‖ι (h : K)‖ ^ n := one_le_pow₀ hh_ge1
+    have h3 : (1 : ℝ) ≤ 2 * (n : ℝ) * ‖ι (h : K)‖ ^ n := by nlinarith
+    nlinarith
+  let S_sm : Set (Fin (n + 1) → 𝓞 K) :=
+    {F ∈ formsSet ι n X | ∃ x₁ x₂ : 𝓞 K, evalForm F x₁ x₂ = h ∧
+      1 ≤ max ‖ι (x₁ : K)‖ ‖ι (x₂ : K)‖ ∧ max ‖ι (x₁ : K)‖ ‖ι (x₂ : K)‖ ≤ R₀}
+  let S_md : Set (Fin (n + 1) → 𝓞 K) :=
+    {F ∈ formsSet ι n X | ∃ x₁ x₂ : 𝓞 K, evalForm F x₁ x₂ = h ∧
+      R₀ < max ‖ι (x₁ : K)‖ ‖ι (x₂ : K)‖ ∧ max ‖ι (x₁ : K)‖ ‖ι (x₂ : K)‖ ≤ Y}
+  have hsub : S ⊆ S_sm ∪ S_md := by
+    intro F hF
+    rcases hF.2 with ⟨x₁, x₂, heval, hleY⟩
+    have hx_ge1 : 1 ≤ max ‖ι (x₁ : K)‖ ‖ι (x₂ : K)‖ := by
+      by_contra hlt; push Not at hlt
+      have hx10 : x₁ = 0 := by
+        by_contra hne
+        linarith [one_le_norm_of_ne_zero hK ι hne, le_max_left ‖ι (x₁ : K)‖ ‖ι (x₂ : K)‖]
+      have hx20 : x₂ = 0 := by
+        by_contra hne
+        linarith [one_le_norm_of_ne_zero hK ι hne, le_max_right ‖ι (x₁ : K)‖ ‖ι (x₂ : K)‖]
+      rw [hx10, hx20] at heval
+      have h0 : evalForm F (0 : 𝓞 K) 0 = 0 := by
+        unfold evalForm
+        refine Finset.sum_eq_zero fun i _ => ?_
+        by_cases hi : i.1 = 0
+        · simp [hi, zero_pow (by omega : n ≠ 0)]
+        · simp [zero_pow hi]
+      exact hh (h0.symm.trans heval).symm
+    by_cases hleR : max ‖ι (x₁ : K)‖ ‖ι (x₂ : K)‖ ≤ R₀
+    · left; exact ⟨hF.1, x₁, x₂, heval, hx_ge1, hleR⟩
+    · right; exact ⟨hF.1, x₁, x₂, heval, not_le.mp hleR, hleY⟩
+  obtain ⟨hsm_fin, hsm_bd⟩ := hsmall X 1 hX le_rfl hR₀_ge1
+  obtain ⟨hmd_fin, hmd_bd⟩ := hmed X Y hX hY
+  rw [Real.one_rpow, mul_one] at hsm_bd
+  have hcard_le : (S.ncard : ℝ) ≤ (S_sm.ncard : ℝ) + (S_md.ncard : ℝ) := by
+    have h1 := Set.ncard_le_ncard hsub (hsm_fin.union hmd_fin)
+    have h2 := Set.ncard_union_le S_sm S_md
+    exact_mod_cast (h1.trans h2)
+  calc (S.ncard : ℝ)
+      ≤ C₁ * X ^ (d * n) + C₂ * X ^ d * Y ^ d * (X * Y ^ n) ^ ε :=
+        hcard_le.trans (add_le_add hsm_bd hmd_bd)
+    _ ≤ max C₁ C₂ * X ^ (d * n) + max C₁ C₂ * (X ^ d * Y ^ d * (X * Y ^ n) ^ ε) := by
+        refine add_le_add (mul_le_mul_of_nonneg_right (le_max_left _ _) (by positivity)) ?_
+        rw [mul_assoc C₂, mul_assoc C₂]
+        exact mul_le_mul_of_nonneg_right (le_max_right _ _) (by positivity)
+    _ = max C₁ C₂ * (X ^ (d * n) + X ^ d * Y ^ d * (X * Y ^ n) ^ ε) := by ring
+
+/-! ## Section 3: Non-Separable Forms Bound -/
 
 /-- Univariate polynomial `P_F(T) = ∑_{i=0}^n (F i : K) T^(n - i)` associated to a binary form `F`. -/
 noncomputable def formToPoly {K : Type} [Field K] [NumberField K] {n : ℕ}
     (F : Fin (n + 1) → 𝓞 K) : Polynomial K :=
   ∑ i : Fin (n + 1), Polynomial.C (F i : K) * Polynomial.X ^ (n - i.1)
 
+/-- Elementary bound `O_{n, K}(X^{dn})` on forms with `F 0 = 0` or `¬ (formToPoly F).Separable`. -/
 lemma nonsep_forms_count {K : Type} [Field K] [NumberField K]
     (hK : IsQOrImaginaryQuadratic K) (ι : K →+* ℂ) {n : ℕ} (hn : 2 ≤ n) {X : ℝ} (hX : 1 ≤ X) :
     let Bad := {F ∈ formsSet ι n X | F 0 = 0 ∨ ¬ (formToPoly F).Separable}
     Bad.Finite ∧ (Bad.ncard : ℝ) ≤ (n : ℝ) * ((ballSet ι X).ncard : ℝ) ^ n := by
   classical
   intro Bad
-  haveI : NeZero n := ⟨by omega⟩
+  have : NeZero n := ⟨by omega⟩
   have hfin_ball := ballSet_finite hK ι X
   have hBad_fin : Bad.Finite := (formsSet_finite hK ι n X).subset (fun _ h => h.1)
   refine ⟨hBad_fin, ?_⟩
@@ -847,7 +1297,6 @@ lemma nonsep_forms_count {K : Type} [Field K] [NumberField K]
       _ = (((hBad_fin.toFinset.filter (fun F => proj F = g)).image (fun F => F (Fin.last n)) : Set (𝓞 K))).ncard :=
         (Set.ncard_coe_finset _).symm
       _ ≤ (ballSet ι X).ncard := Set.ncard_le_ncard hsub hfin_ball
-  -- For `g ∈ Base1` (`g 0 ≠ 0`), `formToPoly F = G_poly + C (F (last n))` where `G_poly' ≠ 0` has `≤ n - 1` roots in `ℂ`!
   have hfib1 : ∀ g ∈ Base1, (hBad_fin.toFinset.filter (fun F => proj F = g)).card ≤ n - 1 := by
     intro g hg
     have hg0 : g 0 ≠ 0 := (Finset.mem_filter.mp hg).2
@@ -856,11 +1305,13 @@ lemma nonsep_forms_count {K : Type} [Field K] [NumberField K]
     have hG_deg : G_poly.natDegree = n := by
       have hcoeff_n : G_poly.coeff n = ι (g 0 : K) := by
         dsimp only [G_poly]
-        rw [Polynomial.finset_sum_coeff]
-        rw [Finset.sum_eq_single (0 : Fin n)]
-        · simp
+        change Polynomial.lcoeff ℂ n (∑ i : Fin n, Polynomial.C (ι (g i : K)) * Polynomial.X ^ (n - i.1)) = _
+        rw [map_sum, Finset.sum_eq_single (0 : Fin n)]
+        · change (Polynomial.C (ι (g 0 : K)) * Polynomial.X ^ (n - 0)).coeff n = _
+          simp
         · intro i _ hi0
           have hi0' : i.1 ≠ 0 := fun h => hi0 (Fin.ext h)
+          change (Polynomial.C (ι (g i : K)) * Polynomial.X ^ (n - i.1)).coeff n = 0
           rw [Polynomial.coeff_C_mul, Polynomial.coeff_X_pow, if_neg (by have := i.2; omega), mul_zero]
         · intro h; exact absurd (Finset.mem_univ _) h
       have hcoeff_ne : G_poly.coeff n ≠ 0 := by
@@ -887,7 +1338,6 @@ lemma nonsep_forms_count {K : Type} [Field K] [NumberField K]
       exact mul_ne_zero hcn hn0 hc'
     have hGd_deg : (Polynomial.derivative G_poly).natDegree ≤ n - 1 := by
       rw [← hG_deg]; exact Polynomial.natDegree_derivative_le G_poly
-    -- Every `F` in the fiber has `ι (F (last n)) = -G_poly.eval r` for some root `r` of `G_poly'`!
     let ValSet : Finset ℂ := (Polynomial.derivative G_poly).roots.toFinset.image (fun r => -G_poly.eval r)
     have hsub_val : ((hBad_fin.toFinset.filter (fun F => proj F = g)).image (fun F => ι (F (Fin.last n) : K))) ⊆ ValSet := by
       intro z hz
@@ -898,7 +1348,6 @@ lemma nonsep_forms_count {K : Type} [Field K] [NumberField K]
         have : F 0 = g 0 := congrFun hF_proj 0
         rw [this]; exact hg0
       have hnot_sep : ¬ (formToPoly F).Separable := hF_mem.2.resolve_left hF0_ne
-      -- Map `formToPoly F` to `ℂ`: it equals `G_poly + C (ι (F (last n)))` and is not separable over `ℂ`
       have hmap_eq : (formToPoly F).map ι = G_poly + Polynomial.C (ι (F (Fin.last n) : K)) := by
         unfold formToPoly
         rw [Polynomial.map_sum, Fin.sum_univ_castSucc]
@@ -909,8 +1358,7 @@ lemma nonsep_forms_count {K : Type} [Field K] [NumberField K]
         have : F i.castSucc = g i := congrFun hF_proj i
         rw [this]; rfl
       have hnot_sep_C : ¬ ((formToPoly F).map ι).Separable := by
-        intro hsepC
-        exact hnot_sep ((Polynomial.separable_map ι).mp hsepC)
+        intro hsepC; exact hnot_sep ((Polynomial.separable_map ι).mp hsepC)
       have hnot_cop : ¬ IsCoprime ((formToPoly F).map ι) (Polynomial.derivative ((formToPoly F).map ι)) := hnot_sep_C
       have hderiv_eq : Polynomial.derivative ((formToPoly F).map ι) = Polynomial.derivative G_poly := by
         rw [hmap_eq, Polynomial.derivative_add, Polynomial.derivative_C, add_zero]
@@ -974,7 +1422,6 @@ lemma nonsep_forms_count {K : Type} [Field K] [NumberField K]
       _ ≤ (Polynomial.derivative G_poly).roots.card := Multiset.toFinset_card_le _
       _ ≤ (Polynomial.derivative G_poly).natDegree := Polynomial.card_roots' _
       _ ≤ n - 1 := hGd_deg
-  -- Sum over `Base = Base0 ∪ Base1`
   have hBase_card : Base.card = (ballSet ι X).ncard ^ n := by
     dsimp only [Base]
     rw [Fintype.card_piFinset, Finset.prod_const, Finset.card_univ, Fintype.card_fin,
@@ -1036,1268 +1483,5 @@ lemma nonsep_forms_count {K : Type} [Field K] [NumberField K]
               = (1 + (n - 1)) * (ballSet ι X).ncard ^ n := by ring
           _ = n * (ballSet ι X).ncard ^ n := by rw [this]
   exact_mod_cast hcard_total
-
-/-! ### Section 4: Lemma 1.3 (Congruence Lemma) and Proposition 1.4 (Small Solutions Bound) -/
-
-private lemma dvd_iff_le_vpSmall {K : Type} [Field K] [NumberField K]
-    {I J : Ideal (𝓞 K)} (hI : I ≠ ⊥) (hJ : J ≠ ⊥) :
-    I ∣ J ↔ ∀ p : Ideal (𝓞 K), Prime p → vpSmall p I ≤ vpSmall p J := by
-  classical
-  rw [UniqueFactorizationMonoid.dvd_iff_normalizedFactors_le_normalizedFactors hI hJ, Multiset.le_iff_count]
-  constructor
-  · intro h p _; exact h p
-  · intro h p
-    by_cases hp : p ∈ normalizedFactors I
-    · exact h p (prime_of_normalized_factor p hp)
-    · rw [Multiset.count_eq_zero.mpr hp]; exact Nat.zero_le _
-
-private lemma vpSmall_prime_pow {K : Type} [Field K] [NumberField K]
-    {p q : Ideal (𝓞 K)} (hpr : Prime p) (k : ℕ) :
-    vpSmall q (p ^ k) = if q = p then k else 0 := by
-  classical
-  unfold vpSmall
-  have hirr : Irreducible p := hpr.irreducible
-  have hnf : normalizedFactors p = {p} := by
-    have h1 := normalizedFactors_irreducible hirr
-    have hnorm : normalize p = p := by
-      have : Associated (normalize p) p := normalize_associated p
-      exact associated_iff_eq.mp this
-    rwa [hnorm] at h1
-  rw [normalizedFactors_pow, hnf, Multiset.count_nsmul, Multiset.count_singleton]
-  split_ifs with hqp
-  · simp [hqp]
-  · simp [hqp]
-
-private lemma le_pow_iff_le_vpSmall {K : Type} [Field K] [NumberField K]
-    {p I : Ideal (𝓞 K)} (hpr : Prime p) (hI : I ≠ ⊥) (k : ℕ) :
-    I ≤ p ^ k ↔ k ≤ vpSmall p I := by
-  classical
-  rw [← Ideal.dvd_iff_le, dvd_iff_le_vpSmall (pow_ne_zero k hpr.ne_zero) hI]
-  constructor
-  · intro h
-    have h1 := h p hpr
-    rwa [vpSmall_prime_pow hpr, if_pos rfl] at h1
-  · intro hk q _
-    rw [vpSmall_prime_pow hpr]
-    split_ifs with hqp
-    · subst hqp; exact hk
-    · exact Nat.zero_le _
-
-open Classical in
-private lemma quot_factor_fiber_le {K : Type} [Field K] [NumberField K]
-    {I J : Ideal (𝓞 K)} (hI : I ≠ ⊥) (hle : I ≤ J) :
-    ∀ (S : Finset (𝓞 K ⧸ I)),
-      S.card * Ideal.absNorm J ≤ Ideal.absNorm I * (S.image (Ideal.Quotient.factor hle)).card := by
-  classical
-  have hJ : J ≠ ⊥ := fun h0 => hI (le_bot_iff.mp (h0 ▸ hle))
-  have hfinI : Finite (𝓞 K ⧸ I) := by
-    apply Nat.finite_of_card_ne_zero
-    change Submodule.cardQuot I ≠ 0
-    rw [← Ideal.absNorm_apply]; exact mt Ideal.absNorm_eq_zero_iff.mp hI
-  have hfinJ : Finite (𝓞 K ⧸ J) := by
-    apply Nat.finite_of_card_ne_zero
-    change Submodule.cardQuot J ≠ 0
-    rw [← Ideal.absNorm_apply]; exact mt Ideal.absNorm_eq_zero_iff.mp hJ
-  letI : Fintype (𝓞 K ⧸ I) := Fintype.ofFinite _
-  letI : Fintype (𝓞 K ⧸ J) := Fintype.ofFinite _
-  let f := Ideal.Quotient.factor hle
-  have hcardI : Fintype.card (𝓞 K ⧸ I) = Ideal.absNorm I := by
-    rw [← Nat.card_eq_fintype_card]; exact (Ideal.absNorm_apply I).symm
-  have hcardJ : Fintype.card (𝓞 K ⧸ J) = Ideal.absNorm J := by
-    rw [← Nat.card_eq_fintype_card]; exact (Ideal.absNorm_apply J).symm
-  let Ker : Finset (𝓞 K ⧸ I) := Finset.univ.filter (fun x => f x = 0)
-  have hker_mul : Ker.card * Fintype.card (𝓞 K ⧸ J) = Fintype.card (𝓞 K ⧸ I) := by
-    have hsurj : Function.Surjective f := Ideal.Quotient.factor_surjective hle
-    have hfib_eq : ∀ y : 𝓞 K ⧸ J, (Finset.univ.filter (fun x => f x = y)).card = Ker.card := by
-      intro y
-      obtain ⟨x₀, rfl⟩ := hsurj y
-      refine Finset.card_bij (fun x _ => x - x₀) ?_ ?_ ?_
-      · intro x hx
-        rw [Finset.mem_filter] at hx ⊢
-        refine ⟨Finset.mem_univ _, ?_⟩
-        rw [map_sub, hx.2, sub_self]
-      · intro x₁ _ x₂ _ h; exact sub_left_inj.mp h
-      · intro z hz
-        rw [Finset.mem_filter] at hz
-        refine ⟨z + x₀, Finset.mem_filter.mpr ⟨Finset.mem_univ _, ?_⟩, add_sub_cancel_right z x₀⟩
-        rw [map_add, hz.2, zero_add]
-    have htot := Finset.card_eq_sum_card_fiberwise (s := (Finset.univ : Finset (𝓞 K ⧸ I)))
-      (t := (Finset.univ : Finset (𝓞 K ⧸ J))) (f := f) (fun _ _ => Finset.mem_univ _)
-    simp only [Finset.card_univ] at htot
-    rw [htot, Finset.sum_congr rfl (fun y _ => hfib_eq y), Finset.sum_const, Finset.card_univ, smul_eq_mul, mul_comm]
-  rw [hcardI, hcardJ] at hker_mul
-  intro S
-  have hfib_le : ∀ y ∈ S.image f, (S.filter (fun x => f x = y)).card ≤ Ker.card := by
-    intro y hy
-    rcases Finset.mem_image.mp hy with ⟨x₀, _, rfl⟩
-    have hinj : Set.InjOn (fun x => x - x₀) ((S.filter (fun x => f x = f x₀)) : Set _) :=
-      fun _ _ _ _ h => sub_left_inj.mp h
-    have hsub : (S.filter (fun x => f x = f x₀)).image (fun x => x - x₀) ⊆ Ker := by
-      intro z hz
-      rcases Finset.mem_image.mp hz with ⟨x, hx, rfl⟩
-      exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, by rw [map_sub, (Finset.mem_filter.mp hx).2, sub_self]⟩
-    calc
-      (S.filter (fun x => f x = f x₀)).card
-          = ((S.filter (fun x => f x = f x₀)).image (fun x => x - x₀)).card :=
-        (Finset.card_image_of_injOn hinj).symm
-      _ ≤ Ker.card := Finset.card_le_card hsub
-  have hS_le : S.card ≤ (S.image f).card * Ker.card := by
-    rw [Finset.card_eq_sum_card_fiberwise (fun x hx => Finset.mem_image_of_mem f hx)]
-    calc
-      ∑ y ∈ S.image f, (S.filter (fun x => f x = y)).card
-          ≤ ∑ _y ∈ S.image f, Ker.card := Finset.sum_le_sum hfib_le
-      _ = (S.image f).card * Ker.card := by rw [Finset.sum_const, smul_eq_mul]
-  calc
-    S.card * Ideal.absNorm J ≤ (S.image f).card * Ker.card * Ideal.absNorm J := Nat.mul_le_mul_right _ hS_le
-    _ = (S.image f).card * (Ker.card * Ideal.absNorm J) := by ring
-    _ = Ideal.absNorm I * (S.image f).card := by rw [hker_mul, mul_comm]
-
-/-- Lemma 1.3 (Congruence lemma for fixed content ideal):
-For `d_id^n ∣ span {h}`, `a₀ ≠ 0`, `x₂ ∈ d_id \ {0}` with `span {x₂} = d_id * v`,
-`#{x₁ ∈ d_id | |x₁| ≤ |x₂|, span {x₁, x₂} = d_id, a₀ x₁^n ≡ h (mod x₂ d_id^(n-1))} ≤ C * N(h) * n^ω(v)`. -/
-lemma congruence_lemma_content_ideal {K : Type} [Field K] [NumberField K]
-    (hK : IsQOrImaginaryQuadratic K) (ι : K →+* ℂ)
-    {n : ℕ} (hn : 1 ≤ n) :
-    ∃ C_cong : ℝ, 0 < C_cong ∧ ∀ {h : 𝓞 K}, h ≠ 0 →
-      ∀ {d_id v : Ideal (𝓞 K)}, d_id ≠ ⊥ → v ≠ ⊥ →
-        d_id ^ n ∣ Ideal.span ({h} : Set (𝓞 K)) →
-        ∀ {a₀ x₂ : 𝓞 K}, a₀ ≠ 0 → x₂ ≠ 0 → Ideal.span ({x₂} : Set (𝓞 K)) = d_id * v →
-          let Sol : Set (𝓞 K) :=
-            {x₁ : 𝓞 K | x₁ ∈ d_id ∧ ‖ι (x₁ : K)‖ ≤ ‖ι (x₂ : K)‖ ∧
-              Ideal.span ({x₁, x₂} : Set (𝓞 K)) = d_id ∧
-              a₀ * x₁ ^ n - h ∈ Ideal.span ({x₂} : Set (𝓞 K)) * d_id ^ (n - 1)}
-          Sol.Finite ∧ (Sol.ncard : ℝ) ≤
-            C_cong * (Ideal.absNorm (Ideal.span ({h} : Set (𝓞 K))) : ℝ) * (n : ℝ) ^ omegaIdeal v := by
-  classical
-  let d := Module.finrank ℚ K
-  have hn_ne : (n : 𝓞 K) ≠ 0 := Nat.cast_ne_zero.mpr (by omega)
-  let BadN : Finset (Ideal (𝓞 K)) := (normalizedFactors (Ideal.span ({(n : 𝓞 K)} : Set (𝓞 K)))).toFinset
-  let C_n : ℝ := ∏ p ∈ BadN, ((Ideal.absNorm p : ℝ) ^
-    (2 * ((Associates.mk p).count (Associates.mk (Ideal.span ({(n : 𝓞 K)} : Set (𝓞 K)))).factors) + 1))
-  have hCn_ge1 : 1 ≤ C_n := by
-    have : (∏ _p ∈ BadN, (1 : ℝ)) ≤ C_n := Finset.prod_le_prod₀ (fun _ _ => zero_le_one) fun p hp => by
-      have hp_ne : p ≠ ⊥ := (prime_of_normalized_factor p (Multiset.mem_toFinset.mp hp)).ne_zero
-      have hq1 : (1 : ℝ) ≤ (Ideal.absNorm p : ℝ) := by
-        exact_mod_cast Nat.pos_of_ne_zero (mt Ideal.absNorm_eq_zero_iff.mp hp_ne)
-      exact one_le_pow₀ hq1
-    simpa using this
-  refine ⟨(3 : ℝ) ^ d * C_n, by positivity, ?_⟩
-  intro h hh d_id v hd_ne hv_ne hdn_dvd a₀ x₂ ha₀ hx₂ hx2_eq Sol
-  have hSol_fin : Sol.Finite := (ballSet_finite hK ι ‖ι (x₂ : K)‖).subset (fun _ hx => hx.2.1)
-  refine ⟨hSol_fin, ?_⟩
-  by_cases hne : Sol.Nonempty
-  · rcases hne with ⟨x₁₀, hx₁₀⟩
-    have hx2_sp : Ideal.span ({x₂} : Set (𝓞 K)) ≠ ⊥ := mt Ideal.span_singleton_eq_bot.mp hx₂
-    have ha0_sp : Ideal.span ({a₀} : Set (𝓞 K)) ≠ ⊥ := mt Ideal.span_singleton_eq_bot.mp ha₀
-    have hh_sp : Ideal.span ({h} : Set (𝓞 K)) ≠ ⊥ := mt Ideal.span_singleton_eq_bot.mp hh
-    -- Define `g = span {a₀} ⊔ v` and `v'` with `v = g * v'`
-    let g : Ideal (𝓞 K) := Ideal.span ({a₀} : Set (𝓞 K)) ⊔ v
-    have hg_ne : g ≠ ⊥ := fun h0 => hv_ne (le_bot_iff.mp (h0 ▸ le_sup_right))
-    have hg_dvd_v : g ∣ v := Ideal.dvd_iff_le.mpr le_sup_right
-    rcases hg_dvd_v with ⟨v', hv_eq⟩
-    have hv'_ne : v' ≠ ⊥ := fun h0 => hv_ne (by rw [hv_eq, h0, Ideal.mul_bot])
-    -- Bound `N(g) ≤ N(h)`!
-    have hNg_le : Ideal.absNorm g ≤ Ideal.absNorm (Ideal.span ({h} : Set (𝓞 K))) := by
-      have ha0_g : a₀ ∈ g := (le_sup_left : Ideal.span ({a₀} : Set (𝓞 K)) ≤ g) (Ideal.subset_span rfl)
-      have h1 : a₀ * x₁₀ ^ n ∈ g * d_id ^ n :=
-        Ideal.mul_mem_mul ha0_g (Ideal.pow_mem_pow hx₁₀.1 n)
-      have h2 : a₀ * x₁₀ ^ n - h ∈ g * d_id ^ n := by
-        have hmem := hx₁₀.2.2.2
-        have heq : Ideal.span ({x₂} : Set (𝓞 K)) * d_id ^ (n - 1) = v * d_id ^ n := by
-          rw [hx2_eq, mul_assoc, mul_comm v, ← mul_assoc, ← pow_succ', show n - 1 + 1 = n by omega, mul_comm]
-        rw [heq] at hmem
-        exact (Ideal.mul_mono_left le_sup_right) hmem
-      have hh_mem : h ∈ g * d_id ^ n := by
-        have := Ideal.sub_mem _ h1 h2
-        simpa only [sub_sub_cancel] using this
-      have hle_g : Ideal.span ({h} : Set (𝓞 K)) ≤ g :=
-        (Ideal.span_le.mpr (Set.singleton_subset_iff.mpr hh_mem)).trans Ideal.mul_le_left
-      rcases Ideal.dvd_iff_le.mpr hle_g with ⟨Q, hQ⟩
-      exact Nat.le_of_dvd (Nat.pos_of_ne_zero (mt Ideal.absNorm_eq_zero_iff.mp hh_sp))
-        ⟨Ideal.absNorm Q, by rw [hQ, map_mul]⟩
-    -- Step A: `Sol.ncard ≤ 3^d * Q₂.card` where `Q₂ = Sol.image (mk (span {x₂}))`
-    let SFin := hSol_fin.toFinset
-    let q2 := Ideal.Quotient.mk (Ideal.span ({x₂} : Set (𝓞 K)))
-    let Q₂ := SFin.image q2
-    have hS_le_Q2 : (SFin.card : ℝ) ≤ (3 : ℝ) ^ d * (Q₂.card : ℝ) := by
-      have hfib_le : ∀ q ∈ Q₂, ((SFin.filter (fun x => q2 x = q)).card : ℝ) ≤ (3 : ℝ) ^ d := by
-        intro q hq
-        rcases Finset.mem_image.mp hq with ⟨r₀, _, rfl⟩
-        have hpack := packing_ideal_coset hK ι hx2_sp r₀ 0 (norm_nonneg (ι (x₂ : K)))
-        have hsub : ((SFin.filter (fun x => q2 x = q2 r₀)) : Set (𝓞 K)) ⊆
-            {z : 𝓞 K | ‖ι (z : K) - 0‖ ≤ ‖ι (x₂ : K)‖ ∧ z - r₀ ∈ Ideal.span ({x₂} : Set (𝓞 K))} := by
-          intro x hx
-          have hxS := hSol_fin.mem_toFinset.mp (Finset.mem_filter.mp hx).1
-          exact ⟨by simpa only [sub_zero] using hxS.2.1, Ideal.Quotient.eq.mp (Finset.mem_filter.mp hx).2⟩
-        have hnc : (SFin.filter (fun x => q2 x = q2 r₀)).card ≤
-            ({z : 𝓞 K | ‖ι (z : K) - 0‖ ≤ ‖ι (x₂ : K)‖ ∧ z - r₀ ∈ Ideal.span ({x₂} : Set (𝓞 K))}).ncard := by
-          rw [← Set.ncard_coe_finset]; exact Set.ncard_le_ncard hsub hpack.1
-        have hlam_eq : (Ideal.absNorm (Ideal.span ({x₂} : Set (𝓞 K))) : ℝ) ^ ((1 : ℝ) / (d : ℝ)) = ‖ι (x₂ : K)‖ := by
-          rw [← norm_pow_finrank_eq_absNorm_span hK ι x₂, ← Real.rpow_natCast _ d,
-            ← Real.rpow_mul (norm_nonneg _),
-            mul_one_div_cancel (by exact_mod_cast Nat.ne_of_gt (finrank_pos_of_isQOrIQ hK)),
-            Real.rpow_one]
-        have hx2_pos : 0 < ‖ι (x₂ : K)‖ := lt_of_lt_of_le zero_lt_one (one_le_norm_of_ne_zero hK ι hx₂)
-        calc
-          ((SFin.filter (fun x => q2 x = q2 r₀)).card : ℝ)
-              ≤ (2 * ‖ι (x₂ : K)‖ / (Ideal.absNorm (Ideal.span ({x₂} : Set (𝓞 K))) : ℝ) ^ ((1 : ℝ) / (d : ℝ)) + 1) ^ d :=
-            (Nat.cast_le.mpr hnc).trans hpack.2
-          _ = (3 : ℝ) ^ d := by
-            rw [hlam_eq, mul_div_cancel_right₀ _ (ne_of_gt hx2_pos)]; norm_num
-      calc
-        (SFin.card : ℝ) = ∑ q ∈ Q₂, ((SFin.filter (fun x => q2 x = q)).card : ℝ) := by
-          rw [← Nat.cast_sum, Finset.card_eq_sum_card_fiberwise (fun x hx => Finset.mem_image_of_mem q2 hx)]
-        _ ≤ ∑ _q ∈ Q₂, (3 : ℝ) ^ d := Finset.sum_le_sum hfib_le
-        _ = (3 : ℝ) ^ d * (Q₂.card : ℝ) := by rw [Finset.sum_const, nsmul_eq_mul, mul_comm]
-    -- Step B: `Q₂.card ≤ N(g) * Q'.card` where `Q' = SFin.image (mk (d_id * v'))`!
-    have hle_dv : Ideal.span ({x₂} : Set (𝓞 K)) ≤ d_id * v' := by
-      rw [hx2_eq, hv_eq, mul_comm g v', ← mul_assoc]; exact Ideal.mul_le_left
-    let q' := Ideal.Quotient.mk (d_id * v')
-    let Q' := SFin.image q'
-    have hQ2_le_Q' : Q₂.card ≤ Ideal.absNorm g * Q'.card := by
-      have hfac := quot_factor_fiber_le hx2_sp hle_dv Q₂
-      have himg_eq : Q₂.image (Ideal.Quotient.factor hle_dv) = Q' := by
-        ext y; simp only [Q₂, Q', Finset.mem_image]
-        constructor
-        · rintro ⟨_, ⟨x, hx, rfl⟩, rfl⟩; exact ⟨x, hx, rfl⟩
-        · rintro ⟨x, hx, rfl⟩; exact ⟨q2 x, ⟨x, hx, rfl⟩, rfl⟩
-      have hNx2 : Ideal.absNorm (Ideal.span ({x₂} : Set (𝓞 K))) = Ideal.absNorm (d_id * v') * Ideal.absNorm g := by
-        rw [hx2_eq, hv_eq, mul_comm g v', ← mul_assoc, map_mul]
-      rw [himg_eq, hNx2] at hfac
-      have hNdv'_pos : 0 < Ideal.absNorm (d_id * v') :=
-        Nat.pos_of_ne_zero (mt Ideal.absNorm_eq_zero_iff.mp (mul_ne_zero hd_ne hv'_ne))
-      have h1 : Q₂.card * Ideal.absNorm (d_id * v') ≤ (Ideal.absNorm g * Q'.card) * Ideal.absNorm (d_id * v') := by
-        linarith
-      exact Nat.le_of_mul_le_mul_right h1 hNdv'_pos
-    -- Step C: Inject `Q'` into `Π p : P, 𝓞 K ⧸ p ^ (a p + e p)` where `P = (normalizedFactors v').toFinset`!
-    let P : Finset (Ideal (𝓞 K)) := (normalizedFactors v').toFinset
-    let aExp : Ideal (𝓞 K) → ℕ := fun p => vpSmall p d_id
-    let eExp : Ideal (𝓞 K) → ℕ := fun p => vpSmall p v'
-    let toPi : 𝓞 K → ∀ p : P, 𝓞 K ⧸ p.1 ^ (aExp p.1 + eExp p.1) :=
-      fun x p => Ideal.Quotient.mk (p.1 ^ (aExp p.1 + eExp p.1)) x
-    have hPi_card_le : (Q'.card : ℝ) ≤ (SFin.image toPi).card := by
-      -- Every two elements `x, y ∈ SFin` with `toPi x = toPi y` satisfy `q' x = q' y`!
-      have hdesc : ∀ x ∈ SFin, ∀ y ∈ SFin, toPi x = toPi y → q' x = q' y := by
-        intro x hx y hy hpi
-        have hxS := hSol_fin.mem_toFinset.mp hx
-        have hyS := hSol_fin.mem_toFinset.mp hy
-        apply Ideal.Quotient.eq.mpr
-        by_cases hxy : x - y = 0
-        · rw [hxy]; exact Submodule.zero_mem _
-        -- Check `vpSmall q (d_id * v') ≤ vpSmall q (span {x - y})` for every prime `q`!
-        have hdvd_xy : d_id * v' ∣ Ideal.span ({x - y} : Set (𝓞 K)) := by
-          have hdv'_ne : d_id * v' ≠ ⊥ := mul_ne_zero hd_ne hv'_ne
-          have hsp_ne : Ideal.span ({x - y} : Set (𝓞 K)) ≠ ⊥ := mt Ideal.span_singleton_eq_bot.mp hxy
-          rw [dvd_iff_le_vpSmall hdv'_ne hsp_ne]
-          intro q hq_pr
-          have hvp_mul : vpSmall q (d_id * v') = vpSmall q d_id + vpSmall q v' := by
-            unfold vpSmall; rw [normalizedFactors_mul hd_ne hv'_ne, Multiset.count_add]
-          rw [hvp_mul]
-          by_cases hqP : q ∈ P
-          · have hq_mem : x - y ∈ q ^ (aExp q + eExp q) :=
-              Ideal.Quotient.eq.mp (congrFun hpi ⟨q, hqP⟩)
-            exact (mem_pow_iff_le_vpSmall hq_pr hxy _).mp hq_mem
-          · have he0 : vpSmall q v' = 0 :=
-              Multiset.count_eq_zero.mpr (mt Multiset.mem_toFinset.mpr hqP)
-            rw [he0, add_zero]
-            have hxy_d : x - y ∈ d_id := Ideal.sub_mem _ hxS.1 hyS.1
-            have hd_le_qa : d_id ≤ q ^ vpSmall q d_id := (le_pow_iff_le_vpSmall hq_pr hd_ne _).mpr le_rfl
-            exact (mem_pow_iff_le_vpSmall hq_pr hxy _).mp (hd_le_qa hxy_d)
-        exact Ideal.dvd_iff_le.mp hdvd_xy (Ideal.subset_span rfl)
-      have hcard_le : Q'.card ≤ (SFin.image toPi).card := by
-        let back : (∀ p : P, 𝓞 K ⧸ p.1 ^ (aExp p.1 + eExp p.1)) → 𝓞 K ⧸ (d_id * v') := fun t =>
-          if ht : t ∈ SFin.image toPi then q' (Finset.mem_image.mp ht).choose else 0
-        have hsurj : Q' ⊆ (SFin.image toPi).image back := by
-          intro y hy
-          rcases Finset.mem_image.mp hy with ⟨x, hx, rfl⟩
-          rw [Finset.mem_image]
-          refine ⟨toPi x, Finset.mem_image_of_mem toPi hx, ?_⟩
-          dsimp only [back]
-          rw [dif_pos (Finset.mem_image_of_mem toPi hx)]
-          exact hdesc _ (Finset.mem_image.mp (Finset.mem_image_of_mem toPi hx)).choose_spec.1 x hx
-            (Finset.mem_image.mp (Finset.mem_image_of_mem toPi hx)).choose_spec.2
-        exact (Finset.card_le_card hsurj).trans Finset.card_image_le
-      exact_mod_cast hcard_le
-    -- Step D: For each `p ∈ P`, bound `(SFin.image (fun x => mk_{p^(a+e)} x)).card` via `card_units_pow_eq_one_prime_pow`!
-    let Coord : ∀ p : P, Finset (𝓞 K ⧸ p.1 ^ (aExp p.1 + eExp p.1)) :=
-      fun p => SFin.image (fun x => Ideal.Quotient.mk (p.1 ^ (aExp p.1 + eExp p.1)) x)
-    have hcoord_bd : ∀ p : P, ((Coord p).card : ℝ) ≤
-        (if (n : 𝓞 K) ∈ p.1 then
-          ((Ideal.absNorm p.1 : ℝ) ^ (2 * ((Associates.mk p.1).count
-            (Associates.mk (Ideal.span ({(n : 𝓞 K)} : Set (𝓞 K)))).factors) + 1))
-        else (n : ℝ)) := by
-      intro ⟨p, hpP⟩
-      have hpr : Prime p := prime_of_normalized_factor p (Multiset.mem_toFinset.mp hpP)
-      have hp_ne : p ≠ ⊥ := hpr.ne_zero
-      have hp_isPrime : p.IsPrime := Ideal.isPrime_of_prime hpr
-      have hp_max : p.IsMaximal := Ideal.IsPrime.isMaximal hp_isPrime hp_ne
-      let pSpec : HeightOneSpectrum (𝓞 K) := ⟨p, hp_isPrime, hp_ne⟩
-      have he_pos : 1 ≤ eExp p := Nat.pos_of_ne_zero (Multiset.count_ne_zero.mpr (Multiset.mem_toFinset.mp hpP))
-      -- Show `vpSmall p (span {x₁₀}) = aExp p` (since `span {x₁₀, x₂} = d_id` and `v_p(x₂) ≥ aExp p + eExp p > aExp p`)
-      have hx10_ne : x₁₀ ≠ 0 := by
-        intro h0
-        have hsp_eq : Ideal.span ({x₂} : Set (𝓞 K)) = d_id := by
-          rw [← hx₁₀.2.2.1, h0]
-          apply le_antisymm
-          · exact Ideal.span_mono (by intro z hz; exact Set.mem_insert_of_mem _ hz)
-          · rw [Ideal.span_le]; rintro z (rfl | rfl); exact Submodule.zero_mem _; exact Ideal.subset_span rfl
-        have hv_top : v = ⊤ := by
-          have : d_id * v = d_id * ⊤ := by rw [← hx2_eq, hsp_eq, Ideal.mul_top]
-          exact mul_left_cancel₀ hd_ne this
-        have hv'_top : v' = ⊤ := by
-          have h1 : ⊤ ≤ v' := by rw [← hv_top, hv_eq]; exact Ideal.mul_le_right
-          exact top_le_iff.mp h1
-        have hp_mem := Multiset.mem_toFinset.mp hpP
-        rw [hv'_top, Ideal.one_eq_top.symm, normalizedFactors_one] at hp_mem
-        exact Multiset.notMem_zero p hp_mem
-      have hx10_vp : vpSmall p (Ideal.span ({x₁₀} : Set (𝓞 K))) = aExp p := by
-        have hge : aExp p ≤ vpSmall p (Ideal.span ({x₁₀} : Set (𝓞 K))) := by
-          have hd_le_pa : d_id ≤ p ^ aExp p := (le_pow_iff_le_vpSmall hpr hd_ne _).mpr le_rfl
-          exact (mem_pow_iff_le_vpSmall hpr hx10_ne _).mp (hd_le_pa hx₁₀.1)
-        by_contra hne_vp
-        have hgt : aExp p + 1 ≤ vpSmall p (Ideal.span ({x₁₀} : Set (𝓞 K))) := by omega
-        have hx10_in : x₁₀ ∈ p ^ (aExp p + 1) := (mem_pow_iff_le_vpSmall hpr hx10_ne _).mpr hgt
-        have hx2_vp : aExp p + 1 ≤ vpSmall p (Ideal.span ({x₂} : Set (𝓞 K))) := by
-          rw [hx2_eq, hv_eq]
-          unfold vpSmall
-          rw [normalizedFactors_mul hd_ne (mul_ne_zero hg_ne hv'_ne),
-            normalizedFactors_mul hg_ne hv'_ne, Multiset.count_add, Multiset.count_add]
-          change aExp p + 1 ≤ aExp p + (vpSmall p g + eExp p)
-          omega
-        have hx2_in : x₂ ∈ p ^ (aExp p + 1) := (mem_pow_iff_le_vpSmall hpr hx₂ _).mpr hx2_vp
-        have hd_in : d_id ≤ p ^ (aExp p + 1) := by
-          rw [← hx₁₀.2.2.1, Ideal.span_le]
-          rintro z (rfl | rfl); exact hx10_in; exact hx2_in
-        have hcnt_ge : aExp p + 1 ≤ vpSmall p d_id := (le_pow_iff_le_vpSmall hpr hd_ne _).mp hd_in
-        change aExp p + 1 ≤ aExp p at hcnt_ge
-        omega
-      -- Key fact: `span {x₁₀} ⊔ p ^ (aExp p + eExp p) = p ^ (aExp p)`!
-      have hsup_eq : Ideal.span ({x₁₀} : Set (𝓞 K)) ⊔ p ^ (aExp p + eExp p) = p ^ aExp p := by
-        apply le_antisymm
-        · exact sup_le (Ideal.span_le.mpr (Set.singleton_subset_iff.mpr
-            ((mem_pow_iff_le_vpSmall hpr hx10_ne _).mpr (le_of_eq hx10_vp.symm))))
-            (Ideal.pow_le_pow_right (by omega))
-        · set J := Ideal.span ({x₁₀} : Set (𝓞 K)) ⊔ p ^ (aExp p + eExp p)
-          have hJ_ne : J ≠ ⊥ := by
-            intro h0
-            have : p ^ (aExp p + eExp p) ≤ ⊥ := h0 ▸ (le_sup_right : p ^ (aExp p + eExp p) ≤ J)
-            exact pow_ne_zero _ hp_ne (le_bot_iff.mp this)
-          rw [← Ideal.dvd_iff_le, dvd_iff_le_vpSmall hJ_ne (pow_ne_zero _ hp_ne)]
-          intro q hq
-          by_cases hqp : q = p
-          · subst hqp
-            have h1 : vpSmall q J ≤ vpSmall q (Ideal.span ({x₁₀} : Set (𝓞 K))) :=
-              (dvd_iff_le_vpSmall hJ_ne (mt Ideal.span_singleton_eq_bot.mp hx10_ne)).mp
-                (Ideal.dvd_iff_le.mpr le_sup_left) q hq
-            have hpk : vpSmall q (q ^ aExp q) = aExp q := by
-              rw [vpSmall_prime_pow hq, if_pos rfl]
-            rw [hpk]; exact h1.trans (le_of_eq hx10_vp)
-          · have h1 : vpSmall q J ≤ vpSmall q (p ^ (aExp p + eExp p)) :=
-              (dvd_iff_le_vpSmall hJ_ne (pow_ne_zero _ hp_ne)).mp
-                (Ideal.dvd_iff_le.mpr le_sup_right) q hq
-            have h0 : vpSmall q (p ^ (aExp p + eExp p)) = 0 := by
-              rw [vpSmall_prime_pow hpr, if_neg hqp]
-            omega
-      -- Also `vpSmall p (span {a₀}) = vpSmall p g` (since `v = g * v'` with `vpSmall p v' ≥ 1`)!
-      have ha0_vp : vpSmall p (Ideal.span ({a₀} : Set (𝓞 K))) = vpSmall p g := by
-        have hge : vpSmall p g ≤ vpSmall p (Ideal.span ({a₀} : Set (𝓞 K))) :=
-          (dvd_iff_le_vpSmall hg_ne ha0_sp).mp (Ideal.dvd_iff_le.mpr le_sup_left) p hpr
-        by_contra hne_vp
-        have hgt : vpSmall p g + 1 ≤ vpSmall p (Ideal.span ({a₀} : Set (𝓞 K))) := by omega
-        have ha0_in : a₀ ∈ p ^ (vpSmall p g + 1) := (mem_pow_iff_le_vpSmall hpr ha₀ _).mpr hgt
-        have hv_in : v ≤ p ^ (vpSmall p g + 1) := by
-          rw [le_pow_iff_le_vpSmall hpr hv_ne, hv_eq]
-          unfold vpSmall; rw [normalizedFactors_mul hg_ne hv'_ne, Multiset.count_add]
-          change vpSmall p g + 1 ≤ vpSmall p g + eExp p; omega
-        have hg_in : g ≤ p ^ (vpSmall p g + 1) :=
-          sup_le (Ideal.span_le.mpr (Set.singleton_subset_iff.mpr ha0_in)) hv_in
-        have h1 := (le_pow_iff_le_vpSmall hpr hg_ne _).mp hg_in
-        omega
-      -- Every `x ∈ SFin` gives a unit `u ∈ (𝓞 K ⧸ p ^ eExp p)ˣ` with `u ^ n = 1` and `mk (r * x₁₀) = mk x` mod `p^(a+e)`!
-      let SolU := {u : (𝓞 K ⧸ pSpec.asIdeal ^ eExp p)ˣ // u ^ n = 1}
-      have hex_u : ∀ q ∈ Coord ⟨p, hpP⟩, ∃ u : SolU,
-          ∀ r : 𝓞 K, Ideal.Quotient.mk (p ^ eExp p) r = u.1.1 →
-            Ideal.Quotient.mk (p ^ (aExp p + eExp p)) (r * x₁₀) = q := by
-        intro q hq
-        rcases Finset.mem_image.mp hq with ⟨x, hx, rfl⟩
-        have hxS := hSol_fin.mem_toFinset.mp hx
-        have hx_in_pa : x ∈ p ^ aExp p := ((le_pow_iff_le_vpSmall hpr hd_ne _).mpr le_rfl) hxS.1
-        rw [← hsup_eq] at hx_in_pa
-        rcases Submodule.mem_sup.mp hx_in_pa with ⟨y, hy, z, hz, hyz⟩
-        rcases Ideal.mem_span_singleton.mp hy with ⟨r, rfl⟩
-        have hx_sub_rx : x - r * x₁₀ ∈ p ^ (aExp p + eExp p) := by
-          have : x - r * x₁₀ = z := by linear_combination -hyz
-          rw [this]; exact hz
-        -- Show `r ∉ p` (otherwise `x ∈ p^(a+1)`, contradicting `span {x, x₂} = d_id`)!
-        have hr_not_p : r ∉ p := by
-          intro hrp
-          have hrx : r * x₁₀ ∈ p ^ (aExp p + 1) := by
-            rw [pow_succ']
-            exact Ideal.mul_mem_mul hrp ((mem_pow_iff_le_vpSmall hpr hx10_ne _).mpr (le_of_eq hx10_vp.symm))
-          have hz1 : z ∈ p ^ (aExp p + 1) := Ideal.pow_le_pow_right (by omega) hz
-          have hx_in : x ∈ p ^ (aExp p + 1) := by
-            rw [← hyz, mul_comm x₁₀ r]; exact Ideal.add_mem _ hrx hz1
-          have hx2_in : x₂ ∈ p ^ (aExp p + 1) := by
-            have hx2_vp : aExp p + 1 ≤ vpSmall p (Ideal.span ({x₂} : Set (𝓞 K))) := by
-              rw [hx2_eq, hv_eq]; unfold vpSmall
-              rw [normalizedFactors_mul hd_ne (mul_ne_zero hg_ne hv'_ne),
-                normalizedFactors_mul hg_ne hv'_ne, Multiset.count_add, Multiset.count_add]
-              change aExp p + 1 ≤ aExp p + (vpSmall p g + eExp p); omega
-            exact (mem_pow_iff_le_vpSmall hpr hx₂ _).mpr hx2_vp
-          have hd_in : d_id ≤ p ^ (aExp p + 1) := by
-            rw [← hxS.2.2.1, Ideal.span_le]; rintro w (rfl | rfl); exact hx_in; exact hx2_in
-          have h1 := (le_pow_iff_le_vpSmall hpr hd_ne _).mp hd_in
-          change aExp p + 1 ≤ aExp p at h1; omega
-        -- Since `r ∉ p` and `p` is maximal, `mk r` is a unit in `𝓞 K ⧸ p ^ eExp p`!
-        have hr_cop : IsCoprime (Ideal.span ({r} : Set (𝓞 K))) (p ^ eExp p) := by
-          have h1 : Ideal.span ({r} : Set (𝓞 K)) ⊔ p = ⊤ := by
-            by_contra hne_top
-            have heq := hp_max.eq_of_le hne_top le_sup_right
-            have hr_in_sup : r ∈ Ideal.span ({r} : Set (𝓞 K)) ⊔ p :=
-              (le_sup_left : Ideal.span ({r} : Set (𝓞 K)) ≤ _) (Ideal.subset_span rfl)
-            rw [← heq] at hr_in_sup
-            exact hr_not_p hr_in_sup
-          exact (Ideal.isCoprime_iff_sup_eq.mpr h1).pow_right
-        have hunit : IsUnit (Ideal.Quotient.mk (p ^ eExp p) r) := by
-          rcases Ideal.isCoprime_iff_exists.mp hr_cop with ⟨s1, hs1, s2, hs2, h12⟩
-          rcases Ideal.mem_span_singleton.mp hs1 with ⟨r_inv, rfl⟩
-          refine isUnit_iff_exists_inv.mpr ⟨Ideal.Quotient.mk (p ^ eExp p) r_inv, ?_⟩
-          rw [← map_mul, ← map_one (Ideal.Quotient.mk (p ^ eExp p)), Ideal.Quotient.eq]
-          have : r * r_inv - 1 = -s2 := by linear_combination h12
-          rw [this]; exact Submodule.neg_mem _ hs2
-        rcases hunit with ⟨u, hu⟩
-        -- Show `u ^ n = 1`!
-        have hu_pow : u ^ n = 1 := by
-          apply Units.ext
-          change (u : 𝓞 K ⧸ p ^ eExp p) ^ n = 1
-          rw [hu, ← map_pow, ← map_one (Ideal.Quotient.mk (p ^ eExp p)), Ideal.Quotient.eq]
-          by_cases hrn1 : r ^ n - 1 = 0
-          · rw [hrn1]; exact Submodule.zero_mem _
-          -- Show `a₀ * (r^n - 1) * x₁₀^n ∈ p ^ (vpSmall p g + n * aExp p + eExp p)`!
-          have hdiff_mem : a₀ * (x ^ n - x₁₀ ^ n) ∈ p ^ (vpSmall p g + n * aExp p + eExp p) := by
-            have h1 := Ideal.sub_mem _ hxS.2.2.2 hx₁₀.2.2.2
-            have heq : a₀ * (x ^ n - x₁₀ ^ n) = (a₀ * x ^ n - h) - (a₀ * x₁₀ ^ n - h) := by ring
-            rw [heq]
-            have hdv_eq : Ideal.span ({x₂} : Set (𝓞 K)) * d_id ^ (n - 1) = g * d_id ^ n * v' := by
-              rw [hx2_eq, hv_eq]
-              have : d_id * (g * v') * d_id ^ (n - 1) = g * (d_id * d_id ^ (n - 1)) * v' := by ring
-              rw [this, ← pow_succ', show n - 1 + 1 = n by omega]
-            rw [hdv_eq] at h1
-            have hle_p : g * d_id ^ n * v' ≤ p ^ (vpSmall p g + n * aExp p + eExp p) := by
-              rw [le_pow_iff_le_vpSmall hpr (mul_ne_zero (mul_ne_zero hg_ne (pow_ne_zero n hd_ne)) hv'_ne)]
-              unfold vpSmall
-              rw [normalizedFactors_mul (mul_ne_zero hg_ne (pow_ne_zero n hd_ne)) hv'_ne,
-                normalizedFactors_mul hg_ne (pow_ne_zero n hd_ne),
-                normalizedFactors_pow, Multiset.count_add, Multiset.count_add, Multiset.count_nsmul]
-              rfl
-            exact hle_p h1
-          have hxn_diff : x ^ n - (r * x₁₀) ^ n ∈ p ^ (n * aExp p + eExp p) := by
-            have hsum_eq : x ^ n - (r * x₁₀) ^ n =
-                (x - r * x₁₀) * ∑ k ∈ Finset.range n, x ^ k * (r * x₁₀) ^ (n - 1 - k) := by
-              have := geom_sum₂_mul x (r * x₁₀) n
-              linear_combination -this
-            rw [hsum_eq]
-            have hterm_mem : ∑ k ∈ Finset.range n, x ^ k * (r * x₁₀) ^ (n - 1 - k) ∈ p ^ ((n - 1) * aExp p) := by
-              refine Submodule.sum_mem _ fun k hk => ?_
-              have hkn : k ≤ n - 1 := by have := Finset.mem_range.mp hk; omega
-              have hx_pa : x ∈ p ^ aExp p := by
-                rw [← hyz, mul_comm x₁₀ r]
-                exact Ideal.add_mem _ (Ideal.mul_mem_left _ r ((mem_pow_iff_le_vpSmall hpr hx10_ne _).mpr (le_of_eq hx10_vp.symm)))
-                  (Ideal.pow_le_pow_right (by omega) hz)
-              have hrx_pa : r * x₁₀ ∈ p ^ aExp p :=
-                Ideal.mul_mem_left _ r ((mem_pow_iff_le_vpSmall hpr hx10_ne _).mpr (le_of_eq hx10_vp.symm))
-              have h1 : x ^ k ∈ p ^ (k * aExp p) := by rw [mul_comm, pow_mul]; exact Ideal.pow_mem_pow hx_pa k
-              have h2 : (r * x₁₀) ^ (n - 1 - k) ∈ p ^ ((n - 1 - k) * aExp p) := by
-                rw [mul_comm, pow_mul]; exact Ideal.pow_mem_pow hrx_pa (n - 1 - k)
-              have hpow : p ^ (k * aExp p) * p ^ ((n - 1 - k) * aExp p) = p ^ ((n - 1) * aExp p) := by
-                rw [← pow_add, ← add_mul, Nat.add_sub_of_le hkn]
-              rw [← hpow]; exact Ideal.mul_mem_mul h1 h2
-            have hpow : p ^ (aExp p + eExp p) * p ^ ((n - 1) * aExp p) = p ^ (n * aExp p + eExp p) := by
-              rw [← pow_add]; congr 1
-              have : (n - 1) * aExp p + aExp p = n * aExp p := by
-                conv_rhs => rw [show n = (n - 1) + 1 by omega]
-                rw [add_mul, one_mul]
-              omega
-            rw [← hpow]; exact Ideal.mul_mem_mul hx_sub_rx hterm_mem
-          have ha0_xn_diff : a₀ * (x ^ n - (r * x₁₀) ^ n) ∈ p ^ (vpSmall p g + n * aExp p + eExp p) := by
-            have ha0_mem : a₀ ∈ p ^ vpSmall p g := (mem_pow_iff_le_vpSmall hpr ha₀ _).mpr (le_of_eq ha0_vp.symm)
-            rw [add_assoc, pow_add]
-            exact Ideal.mul_mem_mul ha0_mem hxn_diff
-          have hprod_mem : a₀ * (r ^ n - 1) * x₁₀ ^ n ∈ p ^ (vpSmall p g + n * aExp p + eExp p) := by
-            have heq : a₀ * (r ^ n - 1) * x₁₀ ^ n = a₀ * (x ^ n - x₁₀ ^ n) - a₀ * (x ^ n - (r * x₁₀) ^ n) := by ring
-            rw [heq]; exact Ideal.sub_mem _ hdiff_mem ha0_xn_diff
-          have hprod_ne : a₀ * (r ^ n - 1) * x₁₀ ^ n ≠ 0 :=
-            mul_ne_zero (mul_ne_zero ha₀ hrn1) (pow_ne_zero n hx10_ne)
-          have hvp_prod := (mem_pow_iff_le_vpSmall hpr hprod_ne _).mp hprod_mem
-          have hvp_split : vpSmall p (Ideal.span ({a₀ * (r ^ n - 1) * x₁₀ ^ n} : Set (𝓞 K))) =
-              vpSmall p (Ideal.span ({a₀} : Set (𝓞 K))) +
-              vpSmall p (Ideal.span ({r ^ n - 1} : Set (𝓞 K))) +
-              n * vpSmall p (Ideal.span ({x₁₀} : Set (𝓞 K))) := by
-            have hsp1 : Ideal.span ({a₀ * (r ^ n - 1) * x₁₀ ^ n} : Set (𝓞 K)) =
-                Ideal.span ({a₀} : Set (𝓞 K)) * Ideal.span ({r ^ n - 1} : Set (𝓞 K)) *
-                Ideal.span ({x₁₀} : Set (𝓞 K)) ^ n := by
-              rw [Ideal.span_singleton_pow, Ideal.span_singleton_mul_span_singleton,
-                Ideal.span_singleton_mul_span_singleton]
-            rw [hsp1]; unfold vpSmall
-            have hrn1_sp : Ideal.span ({r ^ n - 1} : Set (𝓞 K)) ≠ ⊥ := mt Ideal.span_singleton_eq_bot.mp hrn1
-            have hx10_sp : Ideal.span ({x₁₀} : Set (𝓞 K)) ≠ ⊥ := mt Ideal.span_singleton_eq_bot.mp hx10_ne
-            rw [normalizedFactors_mul (mul_ne_zero ha0_sp hrn1_sp) (pow_ne_zero n hx10_sp),
-              normalizedFactors_mul ha0_sp hrn1_sp, normalizedFactors_pow,
-              Multiset.count_add, Multiset.count_add, Multiset.count_nsmul]
-          rw [hvp_split, ha0_vp, hx10_vp] at hvp_prod
-          exact (mem_pow_iff_le_vpSmall hpr hrn1 _).mpr (by omega)
-        refine ⟨⟨u, hu_pow⟩, ?_⟩
-        intro r' hr'
-        have hrr' : r' - r ∈ p ^ eExp p := Ideal.Quotient.eq.mp (hr'.trans hu)
-        have hdiff_x : r' * x₁₀ - x ∈ p ^ (aExp p + eExp p) := by
-          have h1 : (r' - r) * x₁₀ ∈ p ^ (aExp p + eExp p) := by
-            rw [add_comm, pow_add]
-            exact Ideal.mul_mem_mul hrr' ((mem_pow_iff_le_vpSmall hpr hx10_ne _).mpr (le_of_eq hx10_vp.symm))
-          have heq : r' * x₁₀ - x = (r' - r) * x₁₀ - (x - r * x₁₀) := by ring
-          rw [heq]; exact Ideal.sub_mem _ h1 hx_sub_rx
-        exact Ideal.Quotient.eq.mpr hdiff_x
-      -- Map `q ∈ Coord p` injectively into `SolU`!
-      choose uof huof using hex_u
-      let uof' : {q // q ∈ Coord ⟨p, hpP⟩} → SolU := fun q => uof q.1 q.2
-      have huof_inj : Function.Injective uof' := by
-        intro q₁ q₂ heq
-        obtain ⟨r, hr⟩ := Ideal.Quotient.mk_surjective (uof' q₁).1.1
-        have h1 := huof q₁.1 q₁.2 r hr
-        have h2 := huof q₂.1 q₂.2 r (hr.trans (congrArg (fun u : SolU => u.1.1) heq))
-        exact Subtype.ext (h1.symm.trans h2)
-      have hnc : (Coord ⟨p, hpP⟩).card ≤ Nat.card SolU := by
-        rw [← Fintype.card_coe]
-        exact (Nat.card_eq_fintype_card (α := {q // q ∈ Coord ⟨p, hpP⟩})).symm.le.trans
-          (Nat.card_le_card_of_injective uof' huof_inj)
-      have hpr_bd := card_units_pow_eq_one_prime_pow pSpec n (eExp p) hn he_pos
-      have hcast : ((Coord ⟨p, hpP⟩).card : ℝ) ≤
-          ((if (n : 𝓞 K) ∈ p then
-            (Ideal.absNorm p) ^ (2 * ((Associates.mk p).count
-              (Associates.mk (Ideal.span ({(n : 𝓞 K)} : Set (𝓞 K)))).factors) + 1)
-          else n : ℕ) : ℝ) := by
-        exact_mod_cast (hnc.trans hpr_bd)
-      refine hcast.trans (le_of_eq ?_)
-      split_ifs <;> push_cast <;> rfl
-    -- Multiply `hcoord_bd` over `p ∈ P`!
-    have hPi_le_prod : ((SFin.image toPi).card : ℝ) ≤ ∏ p : P, ((Coord p).card : ℝ) := by
-      have hsub : SFin.image toPi ⊆ Fintype.piFinset Coord := by
-        intro t ht
-        rcases Finset.mem_image.mp ht with ⟨x, hx, rfl⟩
-        rw [Fintype.mem_piFinset]; intro p; exact Finset.mem_image_of_mem _ hx
-      have h1 : (SFin.image toPi).card ≤ ∏ p : P, (Coord p).card :=
-        (Finset.card_le_card hsub).trans (by rw [Fintype.card_piFinset])
-      exact_mod_cast h1
-    have hprod_le : ∏ p : P, ((Coord p).card : ℝ) ≤ C_n * (n : ℝ) ^ P.card := by
-      let fBad : Ideal (𝓞 K) → ℝ := fun p =>
-        (Ideal.absNorm p : ℝ) ^ (2 * ((Associates.mk p).count
-          (Associates.mk (Ideal.span ({(n : 𝓞 K)} : Set (𝓞 K)))).factors) + 1)
-      have hfBad_ge1 : ∀ p ∈ BadN, 1 ≤ fBad p := fun p hp => by
-        have hp_ne : p ≠ ⊥ := (prime_of_normalized_factor p (Multiset.mem_toFinset.mp hp)).ne_zero
-        exact one_le_pow₀ (by exact_mod_cast Nat.pos_of_ne_zero (mt Ideal.absNorm_eq_zero_iff.mp hp_ne))
-      have hpt : ∀ p : P, ((Coord p).card : ℝ) ≤ (if p.1 ∈ BadN then fBad p.1 else 1) * (n : ℝ) := by
-        intro p
-        have hc := hcoord_bd p
-        by_cases hmem : (n : 𝓞 K) ∈ p.1
-        · have hpBad : p.1 ∈ BadN := by
-            rw [Multiset.mem_toFinset]
-            have hpr := prime_of_normalized_factor p.1 (Multiset.mem_toFinset.mp p.2)
-            have hle_p1 : Ideal.span ({(n : 𝓞 K)} : Set (𝓞 K)) ≤ p.1 ^ 1 := by
-              rw [pow_one, Ideal.span_le, Set.singleton_subset_iff]; exact hmem
-            have h1 := (le_pow_iff_le_vpSmall hpr (mt Ideal.span_singleton_eq_bot.mp hn_ne) 1).mp hle_p1
-            unfold vpSmall at h1
-            exact Multiset.count_ne_zero.mp (by omega)
-          rw [if_pos hmem] at hc; rw [if_pos hpBad]
-          exact hc.trans (le_mul_of_one_le_right (by positivity) (by exact_mod_cast hn))
-        · rw [if_neg hmem] at hc
-          split_ifs with hpBad
-          · exact hc.trans (le_mul_of_one_le_left (by positivity) (hfBad_ge1 p.1 hpBad))
-          · simpa using hc
-      calc
-        ∏ p : P, ((Coord p).card : ℝ)
-            ≤ ∏ p : P, ((if p.1 ∈ BadN then fBad p.1 else 1) * (n : ℝ)) :=
-          Finset.prod_le_prod₀ (fun _ _ => Nat.cast_nonneg _) (fun p _ => hpt p)
-        _ = (∏ p ∈ P, if p ∈ BadN then fBad p else 1) * (n : ℝ) ^ P.card := by
-          rw [Finset.prod_mul_distrib, Finset.prod_coe_sort P (fun p => if p ∈ BadN then fBad p else 1),
-            Finset.prod_const, Finset.card_univ, Fintype.card_coe]
-        _ ≤ C_n * (n : ℝ) ^ P.card := by
-          refine mul_le_mul_of_nonneg_right ?_ (by positivity)
-          have h1 : (∏ p ∈ P, if p ∈ BadN then fBad p else 1) = ∏ p ∈ P ∩ BadN, fBad p := by
-            rw [← Finset.prod_filter, Finset.filter_mem_eq_inter]
-          have h2 : (∏ p ∈ P ∩ BadN, fBad p) = ∏ p ∈ BadN, if p ∈ P then fBad p else 1 := by
-            rw [← Finset.prod_filter, Finset.filter_mem_eq_inter, Finset.inter_comm]
-          rw [h1, h2]
-          refine Finset.prod_le_prod₀ (fun p hp => by split_ifs; exact le_trans zero_le_one (hfBad_ge1 p hp); exact zero_le_one)
-            (fun p hp => by split_ifs; exact le_rfl; exact hfBad_ge1 p hp)
-    have hP_le_om : P.card ≤ omegaIdeal v := by
-      unfold omegaIdeal
-      refine Finset.card_le_card fun p hp => ?_
-      rw [Multiset.mem_toFinset] at hp ⊢
-      rw [hv_eq, normalizedFactors_mul hg_ne hv'_ne]
-      exact Multiset.mem_add.mpr (Or.inr hp)
-    have hQ'_le : (Q'.card : ℝ) ≤ C_n * (n : ℝ) ^ omegaIdeal v := by
-      have hpow_le : (n : ℝ) ^ P.card ≤ (n : ℝ) ^ omegaIdeal v :=
-        pow_le_pow_right₀ (by exact_mod_cast hn) hP_le_om
-      exact (hPi_card_le.trans (hPi_le_prod.trans hprod_le)).trans
-        (mul_le_mul_of_nonneg_left hpow_le (by positivity))
-    have hSol_eq : Sol.ncard = SFin.card := by
-      rw [← Set.ncard_coe_finset, Set.Finite.coe_toFinset]
-    rw [hSol_eq]
-    calc
-      (SFin.card : ℝ) ≤ (3 : ℝ) ^ d * (Q₂.card : ℝ) := hS_le_Q2
-      _ ≤ (3 : ℝ) ^ d * ((Ideal.absNorm g : ℝ) * (Q'.card : ℝ)) :=
-        mul_le_mul_of_nonneg_left (by exact_mod_cast hQ2_le_Q') (by positivity)
-      _ ≤ (3 : ℝ) ^ d * ((Ideal.absNorm (Ideal.span ({h} : Set (𝓞 K))) : ℝ) * (C_n * (n : ℝ) ^ omegaIdeal v)) :=
-        mul_le_mul_of_nonneg_left
-          (mul_le_mul (by exact_mod_cast hNg_le) hQ'_le (Nat.cast_nonneg _) (Nat.cast_nonneg _))
-          (by positivity)
-      _ = (3 : ℝ) ^ d * C_n * (Ideal.absNorm (Ideal.span ({h} : Set (𝓞 K))) : ℝ) * (n : ℝ) ^ omegaIdeal v := by ring
-  · rw [Set.not_nonempty_iff_eq_empty.mp hne, Set.ncard_empty, Nat.cast_zero]; positivity
-
-/-- Proposition 1.4 (Small-solution bound without class-number restriction `h_K = 1`):
-For `n ≥ 3` and `h ≠ 0`, the number of forms `F ∈ formsSet ι n X` having a solution `(x₁, x₂)`
-with `max ‖ι x₁‖ ‖ι x₂‖ ≤ Y` is at most `C * (X^(dn) + 1 + X^d * Y^(d + d/100))` for all `X, Y ≥ 1`. -/
-theorem small_solutions_bound {K : Type} [Field K] [NumberField K]
-    (hK : IsQOrImaginaryQuadratic K) (ι : K →+* ℂ)
-    {n : ℕ} (hn : 3 ≤ n) {h : 𝓞 K} (hh : h ≠ 0) :
-    let d := Module.finrank ℚ K
-    ∃ C : ℝ, 0 < C ∧ ∀ (X Y : ℝ), 1 ≤ X → 1 ≤ Y →
-      let Small : Set (Fin (n + 1) → 𝓞 K) :=
-        {F ∈ formsSet ι n X | ∃ x₁ x₂ : 𝓞 K, evalForm F x₁ x₂ = h ∧ max ‖ι (x₁ : K)‖ ‖ι (x₂ : K)‖ ≤ Y}
-      Small.Finite ∧ (Small.ncard : ℝ) ≤
-        C * (X ^ (d * n) + 1 + X ^ d * Y ^ ((d : ℝ) + (d : ℝ) / 100)) := by
-  classical
-  intro d
-  have hd_pos := finrank_pos_of_isQOrIQ hK
-  have hh_sp : Ideal.span ({h} : Set (𝓞 K)) ≠ ⊥ := mt Ideal.span_singleton_eq_bot.mp hh
-  have hNh_pos : (0 : ℝ) < (Ideal.absNorm (Ideal.span ({h} : Set (𝓞 K))) : ℝ) := by
-    exact_mod_cast Nat.pos_of_ne_zero (mt Ideal.absNorm_eq_zero_iff.mp hh_sp)
-  have hh_ge1 : 1 ≤ ‖ι (h : K)‖ := one_le_norm_of_ne_zero hK ι hh
-  obtain ⟨C_cong, hCcong_pos, hcong⟩ := congruence_lemma_content_ideal hK ι (show 1 ≤ n by omega)
-  obtain ⟨C_om, hCom_pos, hom⟩ := omegaIdeal_pow_bound hK ι (C₀ := (n : ℝ)) (ε := (1 : ℝ) / 100)
-    (by exact_mod_cast (show 1 ≤ n by omega)) (by norm_num)
-  -- The set of ideals `d_id` with `d_id^n ∣ span {h}` is finite (subset of ideals with `N(d_id) ≤ N(h)`)!
-  obtain ⟨_, _, hid⟩ := ideals_norm_le_finite_and_count hK ι
-  have hD_fin : ({d_id : Ideal (𝓞 K) | d_id ≠ ⊥ ∧ d_id ^ n ∣ Ideal.span ({h} : Set (𝓞 K))}).Finite := by
-    refine (hid (Ideal.absNorm (Ideal.span ({h} : Set (𝓞 K))) : ℝ)
-      (by exact_mod_cast Nat.pos_of_ne_zero (mt Ideal.absNorm_eq_zero_iff.mp hh_sp))).1.subset ?_
-    intro d_id ⟨hd_ne, hd_dvd⟩
-    refine ⟨hd_ne, ?_⟩
-    rcases hd_dvd with ⟨Q, hQ⟩
-    have hndvd : Ideal.absNorm d_id ^ n ∣ Ideal.absNorm (Ideal.span ({h} : Set (𝓞 K))) :=
-      ⟨Ideal.absNorm Q, by rw [hQ, map_mul, map_pow]⟩
-    have hle := Nat.le_of_dvd (Nat.pos_of_ne_zero (mt Ideal.absNorm_eq_zero_iff.mp hh_sp)) hndvd
-    have h1 : Ideal.absNorm d_id ≤ Ideal.absNorm d_id ^ n :=
-      le_self_pow₀ (Nat.pos_of_ne_zero (mt Ideal.absNorm_eq_zero_iff.mp hd_ne)) (by omega)
-    exact_mod_cast (h1.trans hle)
-  let DSet : Finset (Ideal (𝓞 K)) := hD_fin.toFinset
-  let Nh : ℝ := (Ideal.absNorm (Ideal.span ({h} : Set (𝓞 K))) : ℝ)
-  let C_r1 : ℝ := 2 * (6 : ℝ) ^ (2 * d) * (6 * (n : ℝ) * Nh ^ ((1 : ℝ) / (d : ℝ))) ^ (d * n)
-  let C_r2 : ℝ := (3 * (‖ι (h : K)‖ + 1)) ^ (2 * d)
-  let C_r3 : ℝ := 2 * (3 : ℝ) ^ d * (3 : ℝ) ^ d * C_cong * Nh * C_om
-  let C_per : ℝ := max (max C_r1 C_r2) C_r3
-  let C_tot : ℝ := (DSet.card : ℝ) * C_per + 1
-  refine ⟨C_tot, by positivity, ?_⟩
-  intro X Y hX hY Small
-  have hSmall_fin : Small.Finite := (formsSet_finite hK ι n X).subset (fun _ hF => hF.1)
-  refine ⟨hSmall_fin, ?_⟩
-  -- For each `d_id ∈ DSet`, let `Small_d` be the subset of `Small` with a witness `(x₁, x₂)` of content `d_id`!
-  let Small_d : Ideal (𝓞 K) → Set (Fin (n + 1) → 𝓞 K) := fun d_id =>
-    {F ∈ formsSet ι n X | ∃ x₁ x₂ : 𝓞 K, evalForm F x₁ x₂ = h ∧
-      Ideal.span ({x₁, x₂} : Set (𝓞 K)) = d_id ∧ max ‖ι (x₁ : K)‖ ‖ι (x₂ : K)‖ ≤ Y}
-  have hSmall_sub : Small ⊆ ⋃ d_id ∈ DSet, Small_d d_id := by
-    intro F hF
-    rcases hF.2 with ⟨x₁, x₂, heval, hmax⟩
-    let d_id := Ideal.span ({x₁, x₂} : Set (𝓞 K))
-    have hx_ne : x₁ ≠ 0 ∨ x₂ ≠ 0 := by
-      by_contra h0; push Not at h0
-      have hev0 : evalForm F 0 0 = 0 := by
-        unfold evalForm; refine Finset.sum_eq_zero fun i _ => ?_
-        by_cases hi : i.1 = 0
-        · rw [hi, Nat.sub_zero, zero_pow (by omega), mul_zero, zero_mul]
-        · rw [zero_pow hi, mul_zero]
-      rw [h0.1, h0.2, hev0] at heval; exact hh heval.symm
-    have hd_ne : d_id ≠ ⊥ := by
-      intro hbot
-      rcases hx_ne with h1 | h2
-      · exact h1 (Ideal.mem_bot.mp (hbot ▸ Ideal.subset_span (Set.mem_insert _ _)))
-      · exact h2 (Ideal.mem_bot.mp (hbot ▸ Ideal.subset_span (Set.mem_insert_of_mem _ rfl)))
-    have hdn_dvd : d_id ^ n ∣ Ideal.span ({h} : Set (𝓞 K)) := by
-      rw [Ideal.dvd_iff_le, Ideal.span_le, Set.singleton_subset_iff, ← heval]
-      unfold evalForm
-      refine Submodule.sum_mem _ fun i _ => ?_
-      have hx1_m : x₁ ∈ d_id := Ideal.subset_span (Set.mem_insert _ _)
-      have hx2_m : x₂ ∈ d_id := Ideal.subset_span (Set.mem_insert_of_mem _ rfl)
-      have hprod : x₁ ^ (n - i.1) * x₂ ^ i.1 ∈ d_id ^ n := by
-        have h1 : d_id ^ (n - i.1) * d_id ^ i.1 = d_id ^ n := by
-          rw [← pow_add, Nat.sub_add_cancel (Nat.le_of_lt_succ i.2)]
-        rw [← h1]; exact Ideal.mul_mem_mul (Ideal.pow_mem_pow hx1_m _) (Ideal.pow_mem_pow hx2_m _)
-      rw [mul_assoc]; exact Ideal.mul_mem_left _ _ hprod
-    exact Set.mem_iUnion₂.mpr ⟨d_id, hD_fin.mem_toFinset.mpr ⟨hd_ne, hdn_dvd⟩, hF.1, x₁, x₂, heval, rfl, hmax⟩
-  -- Bound each `Small_d d_id` by `C_per * (X^(dn) + 1 + X^d * Y^(d + d/100))`!
-  have hd_bd : ∀ d_id ∈ DSet, (Small_d d_id).Finite ∧
-      ((Small_d d_id).ncard : ℝ) ≤ C_per * (X ^ (d * n) + 1 + X ^ d * Y ^ ((d : ℝ) + (d : ℝ) / 100)) := by
-    intro d_id hd_mem
-    have hd_ne : d_id ≠ ⊥ := (hD_fin.mem_toFinset.mp hd_mem).1
-    have hdn_dvd : d_id ^ n ∣ Ideal.span ({h} : Set (𝓞 K)) := (hD_fin.mem_toFinset.mp hd_mem).2
-    have hNd_le_Nh : (Ideal.absNorm d_id : ℝ) ≤ Nh := by
-      rcases hdn_dvd with ⟨Q, hQ⟩
-      have hle := Nat.le_of_dvd (Nat.pos_of_ne_zero (mt Ideal.absNorm_eq_zero_iff.mp hh_sp))
-        ⟨Ideal.absNorm Q, by rw [hQ, map_mul, map_pow]⟩
-      have h1 : Ideal.absNorm d_id ≤ Ideal.absNorm d_id ^ n :=
-        le_self_pow₀ (Nat.pos_of_ne_zero (mt Ideal.absNorm_eq_zero_iff.mp hd_ne)) (by omega)
-      exact Nat.cast_le.mpr (h1.trans hle)
-    have hSd_fin : (Small_d d_id).Finite := (formsSet_finite hK ι n X).subset (fun _ hF => hF.1)
-    refine ⟨hSd_fin, ?_⟩
-    let R₀ : ℝ := 2 * (n : ℝ) * (Ideal.absNorm d_id : ℝ) ^ ((1 : ℝ) / (d : ℝ)) * X
-    have hR0_ge1 : 1 ≤ R₀ := by
-      have h1 : (1 : ℝ) ≤ (Ideal.absNorm d_id : ℝ) ^ ((1 : ℝ) / (d : ℝ)) :=
-        Real.one_le_rpow (by exact_mod_cast Nat.pos_of_ne_zero (mt Ideal.absNorm_eq_zero_iff.mp hd_ne)) (by positivity)
-      have h2 : (3 : ℝ) ≤ (n : ℝ) := by exact_mod_cast hn
-      have h12 : 1 ≤ 2 * (n : ℝ) * (Ideal.absNorm d_id : ℝ) ^ ((1 : ℝ) / (d : ℝ)) := by nlinarith
-      dsimp only [R₀]; nlinarith
-    -- Split `Small_d d_id` into Range 1 (`R ≤ R₀`), Range 2 (`R₀ < R < |h| + 1`), and Range 3 (`R > R₀ ∧ R ≥ |h| + 1`)!
-    let S1 : Set (Fin (n + 1) → 𝓞 K) :=
-      {F ∈ formsSet ι n X | ∃ x₁ x₂ : 𝓞 K, evalForm F x₁ x₂ = h ∧
-        Ideal.span ({x₁, x₂} : Set (𝓞 K)) = d_id ∧ max ‖ι (x₁ : K)‖ ‖ι (x₂ : K)‖ ≤ R₀}
-    let S2 : Set (Fin (n + 1) → 𝓞 K) :=
-      {F ∈ formsSet ι n X | ∃ x₁ x₂ : 𝓞 K, evalForm F x₁ x₂ = h ∧
-        Ideal.span ({x₁, x₂} : Set (𝓞 K)) = d_id ∧ R₀ < max ‖ι (x₁ : K)‖ ‖ι (x₂ : K)‖ ∧
-        max ‖ι (x₁ : K)‖ ‖ι (x₂ : K)‖ < ‖ι (h : K)‖ + 1}
-    let S3 : Set (Fin (n + 1) → 𝓞 K) :=
-      {F ∈ formsSet ι n X | ∃ x₁ x₂ : 𝓞 K, evalForm F x₁ x₂ = h ∧
-        Ideal.span ({x₁, x₂} : Set (𝓞 K)) = d_id ∧ R₀ < max ‖ι (x₁ : K)‖ ‖ι (x₂ : K)‖ ∧
-        ‖ι (h : K)‖ + 1 ≤ max ‖ι (x₁ : K)‖ ‖ι (x₂ : K)‖ ∧ max ‖ι (x₁ : K)‖ ‖ι (x₂ : K)‖ ≤ Y}
-    have hS1_fin : S1.Finite := (formsSet_finite hK ι n X).subset (fun _ hF => hF.1)
-    have hS2_fin : S2.Finite := (formsSet_finite hK ι n X).subset (fun _ hF => hF.1)
-    have hS3_fin : S3.Finite := (formsSet_finite hK ι n X).subset (fun _ hF => hF.1)
-    have hsplit_sub : Small_d d_id ⊆ S1 ∪ (S2 ∪ S3) := by
-      intro F hF
-      rcases hF.2 with ⟨x₁, x₂, hev, hsp, hY_le⟩
-      by_cases h1 : max ‖ι (x₁ : K)‖ ‖ι (x₂ : K)‖ ≤ R₀
-      · left; exact ⟨hF.1, x₁, x₂, hev, hsp, h1⟩
-      · right; push Not at h1
-        by_cases h2 : max ‖ι (x₁ : K)‖ ‖ι (x₂ : K)‖ < ‖ι (h : K)‖ + 1
-        · left; exact ⟨hF.1, x₁, x₂, hev, hsp, h1, h2⟩
-        · right; push Not at h2; exact ⟨hF.1, x₁, x₂, hev, hsp, h1, h2, hY_le⟩
-    -- Range 1: dyadic shells `2^j ≤ R < 2^(j+1)` for `j = 0, ..., L`!
-    have hS1_bd : (S1.ncard : ℝ) ≤ C_r1 * X ^ (d * n) := by
-      let L : ℕ := Nat.floor (Real.log R₀ / Real.log 2) + 1
-      let Shell1 : ℕ → Set (Fin (n + 1) → 𝓞 K) := fun j =>
-        {F ∈ formsSet ι n X | ∃ x₁ x₂ : 𝓞 K, evalForm F x₁ x₂ = h ∧
-          Ideal.span ({x₁, x₂} : Set (𝓞 K)) = d_id ∧
-          (2 : ℝ) ^ j ≤ max ‖ι (x₁ : K)‖ ‖ι (x₂ : K)‖ ∧ max ‖ι (x₁ : K)‖ ‖ι (x₂ : K)‖ < (2 : ℝ) ^ (j + 1) ∧
-          max ‖ι (x₁ : K)‖ ‖ι (x₂ : K)‖ ≤ R₀}
-      have hS1_sub : S1 ⊆ ⋃ j ∈ Finset.range L, Shell1 j := by
-        intro F hF
-        rcases hF.2 with ⟨x₁, x₂, hev, hsp, hle⟩
-        have hx_ne : x₁ ≠ 0 ∨ x₂ ≠ 0 := by
-          by_contra h0; push Not at h0
-          have hev0 : evalForm F 0 0 = 0 := by
-            unfold evalForm; refine Finset.sum_eq_zero fun i _ => ?_
-            by_cases hi : i.1 = 0
-            · rw [hi, Nat.sub_zero, zero_pow (by omega), mul_zero, zero_mul]
-            · rw [zero_pow hi, mul_zero]
-          rw [h0.1, h0.2, hev0] at hev; exact hh hev.symm
-        have hR_ge1 : 1 ≤ max ‖ι (x₁ : K)‖ ‖ι (x₂ : K)‖ := by
-          rcases hx_ne with h1 | h2
-          · exact (one_le_norm_of_ne_zero hK ι h1).trans (le_max_left _ _)
-          · exact (one_le_norm_of_ne_zero hK ι h2).trans (le_max_right _ _)
-        have hlog2_pos : 0 < Real.log 2 := Real.log_pos (by norm_num)
-        set j := Nat.floor (Real.log (max ‖ι (x₁ : K)‖ ‖ι (x₂ : K)‖) / Real.log 2)
-        have harg_nn : 0 ≤ Real.log (max ‖ι (x₁ : K)‖ ‖ι (x₂ : K)‖) / Real.log 2 :=
-          div_nonneg (Real.log_nonneg hR_ge1) (le_of_lt hlog2_pos)
-        have hj_lt : j < L := by
-          have h1 : Real.log (max ‖ι (x₁ : K)‖ ‖ι (x₂ : K)‖) / Real.log 2 ≤ Real.log R₀ / Real.log 2 :=
-            div_le_div_of_nonneg_right (Real.log_le_log (by linarith) hle) (le_of_lt hlog2_pos)
-          have h2 : j ≤ Nat.floor (Real.log R₀ / Real.log 2) := Nat.floor_mono h1
-          omega
-        refine Set.mem_iUnion₂.mpr ⟨j, Finset.mem_range.mpr hj_lt, hF.1, x₁, x₂, hev, hsp, ?_, ?_, hle⟩
-        · have hj_le := (le_div_iff₀ hlog2_pos).mp (Nat.floor_le harg_nn)
-          rw [← Real.rpow_natCast 2 j, Real.rpow_def_of_pos (by norm_num : (0 : ℝ) < 2)]
-          calc
-            Real.exp (Real.log 2 * (j : ℝ)) ≤ Real.exp (Real.log (max ‖ι (x₁ : K)‖ ‖ι (x₂ : K)‖)) :=
-              Real.exp_le_exp.mpr (by linarith)
-            _ = max ‖ι (x₁ : K)‖ ‖ι (x₂ : K)‖ := Real.exp_log (by linarith)
-        · have hj_gt := (div_lt_iff₀ hlog2_pos).mp (Nat.lt_floor_add_one (Real.log (max ‖ι (x₁ : K)‖ ‖ι (x₂ : K)‖) / Real.log 2))
-          rw [← Real.rpow_natCast 2 (j + 1), Real.rpow_def_of_pos (by norm_num : (0 : ℝ) < 2)]
-          push_cast at hj_gt ⊢
-          calc
-            max ‖ι (x₁ : K)‖ ‖ι (x₂ : K)‖ = Real.exp (Real.log (max ‖ι (x₁ : K)‖ ‖ι (x₂ : K)‖)) :=
-              (Real.exp_log (by linarith)).symm
-            _ < Real.exp (Real.log 2 * ((j : ℝ) + 1)) := Real.exp_lt_exp.mpr (by linarith)
-      have hSh_bd : ∀ j ∈ Finset.range L,
-          ((Shell1 j).ncard : ℝ) ≤ (6 : ℝ) ^ (2 * d) * (6 * (n : ℝ) * Nh ^ ((1 : ℝ) / (d : ℝ))) ^ (d * n) *
-            X ^ (d * n) * ((1 / 2 : ℝ) ^ j) := by
-        intro j _
-        let PairsJ : Finset (𝓞 K × 𝓞 K) :=
-          ((ballSet_finite hK ι ((2 : ℝ) ^ (j + 1))).toFinset ×ˢ (ballSet_finite hK ι ((2 : ℝ) ^ (j + 1))).toFinset).filter
-            (fun xy => (xy.1 ≠ 0 ∨ xy.2 ≠ 0) ∧ Ideal.span ({xy.1, xy.2} : Set (𝓞 K)) = d_id ∧
-              (2 : ℝ) ^ j ≤ max ‖ι (xy.1 : K)‖ ‖ι (xy.2 : K)‖ ∧ max ‖ι (xy.1 : K)‖ ‖ι (xy.2 : K)‖ ≤ R₀)
-        have hSh_sub : Shell1 j ⊆ ⋃ xy ∈ PairsJ, {F ∈ formsSet ι n X | evalForm F xy.1 xy.2 = h} := by
-          intro F hF
-          rcases hF.2 with ⟨x₁, x₂, hev, hsp, h2j, h2j1, hleR0⟩
-          have hx_ne : x₁ ≠ 0 ∨ x₂ ≠ 0 := by
-            by_contra h0; push Not at h0
-            have : (2 : ℝ) ^ j ≤ 0 := by simpa [h0.1, h0.2] using h2j
-            linarith [pow_pos (by norm_num : (0 : ℝ) < 2) j]
-          have hmemP : (x₁, x₂) ∈ PairsJ := Finset.mem_filter.mpr ⟨Finset.mem_product.mpr
-            ⟨(ballSet_finite hK ι _).mem_toFinset.mpr ((le_max_left _ _).trans (le_of_lt h2j1)),
-             (ballSet_finite hK ι _).mem_toFinset.mpr ((le_max_right _ _).trans (le_of_lt h2j1))⟩,
-            hx_ne, hsp, h2j, hleR0⟩
-          exact Set.mem_iUnion₂.mpr ⟨(x₁, x₂), hmemP, hF.1, hev⟩
-        have hP_card : (PairsJ.card : ℝ) ≤ (6 : ℝ) ^ (2 * d) * (2 : ℝ) ^ (2 * d * j) := by
-          have h1 : PairsJ.card ≤ (ballSet_finite hK ι ((2 : ℝ) ^ (j + 1))).toFinset.card *
-              (ballSet_finite hK ι ((2 : ℝ) ^ (j + 1))).toFinset.card :=
-            (Finset.card_filter_le _ _).trans (by rw [Finset.card_product])
-          have h2 : ((ballSet_finite hK ι ((2 : ℝ) ^ (j + 1))).toFinset.card : ℝ) ≤ (3 * (2 : ℝ) ^ (j + 1)) ^ d := by
-            rw [← Set.ncard_coe_finset, Set.Finite.coe_toFinset]
-            exact ballCount_le_three_pow hK ι (one_le_pow₀ (by norm_num))
-          calc
-            (PairsJ.card : ℝ) ≤ ((ballSet_finite hK ι ((2 : ℝ) ^ (j + 1))).toFinset.card : ℝ) *
-                ((ballSet_finite hK ι ((2 : ℝ) ^ (j + 1))).toFinset.card : ℝ) := by exact_mod_cast h1
-            _ ≤ ((3 * (2 : ℝ) ^ (j + 1)) ^ d) * ((3 * (2 : ℝ) ^ (j + 1)) ^ d) :=
-              mul_le_mul h2 h2 (Nat.cast_nonneg _) (by positivity)
-            _ = (6 : ℝ) ^ (2 * d) * (2 : ℝ) ^ (2 * d * j) := by
-              have h2dj : 2 * d * j = d * j + d * j := by ring
-              rw [pow_succ', show 3 * (2 * (2 : ℝ) ^ j) = 6 * (2 : ℝ) ^ j by ring, mul_pow,
-                ← pow_mul, h2dj, pow_add, show 2 * d = d + d by omega, pow_add]; ring
-        have hfib_le : ∀ xy ∈ PairsJ,
-            (({F ∈ formsSet ι n X | evalForm F xy.1 xy.2 = h}).ncard : ℝ) ≤
-              (6 * (n : ℝ) * Nh ^ ((1 : ℝ) / (d : ℝ))) ^ (d * n) * X ^ (d * n) * ((2 : ℝ) ^ (d * n * j))⁻¹ := by
-          intro xy hxy
-          rcases Finset.mem_filter.mp hxy with ⟨_, hx_ne, hsp, h2j, hleR0⟩
-          have hlat := (lattice_bound_content_ideal hK ι (show 1 ≤ n by omega) xy.1 xy.2 hx_ne h (X := X) (by linarith)).2.1
-          rw [hsp] at hlat
-          have h2j_pos : (0 : ℝ) < (2 : ℝ) ^ j := pow_pos (by norm_num) j
-          have h1_le : 1 ≤ R₀ / (2 : ℝ) ^ j := (one_le_div h2j_pos).mpr (h2j.trans hleR0)
-          have h4_le : 4 * (n : ℝ) * (Ideal.absNorm d_id : ℝ) ^ ((1 : ℝ) / (d : ℝ)) * X /
-              max ‖ι (xy.1 : K)‖ ‖ι (xy.2 : K)‖ + 1 ≤
-              6 * (n : ℝ) * Nh ^ ((1 : ℝ) / (d : ℝ)) * X / (2 : ℝ) ^ j := by
-            have hA : 4 * (n : ℝ) * (Ideal.absNorm d_id : ℝ) ^ ((1 : ℝ) / (d : ℝ)) * X /
-                max ‖ι (xy.1 : K)‖ ‖ι (xy.2 : K)‖ ≤ 2 * R₀ / (2 : ℝ) ^ j := by
-              rw [show 2 * R₀ = 4 * (n : ℝ) * (Ideal.absNorm d_id : ℝ) ^ ((1 : ℝ) / (d : ℝ)) * X by dsimp only [R₀]; ring]
-              exact div_le_div_of_nonneg_left (by positivity) h2j_pos h2j
-            have hR0_le : R₀ ≤ 2 * (n : ℝ) * Nh ^ ((1 : ℝ) / (d : ℝ)) * X := by
-              dsimp only [R₀]
-              have hNd_rpow := Real.rpow_le_rpow (Nat.cast_nonneg _) hNd_le_Nh (show (0 : ℝ) ≤ 1 / (d : ℝ) by positivity)
-              exact mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left hNd_rpow (by positivity)) (by linarith)
-            have h3R : 3 * R₀ / (2 : ℝ) ^ j ≤ 6 * (n : ℝ) * Nh ^ ((1 : ℝ) / (d : ℝ)) * X / (2 : ℝ) ^ j :=
-              div_le_div_of_nonneg_right (by linarith) (le_of_lt h2j_pos)
-            have haddR : 2 * R₀ / (2 : ℝ) ^ j + R₀ / (2 : ℝ) ^ j = 3 * R₀ / (2 : ℝ) ^ j := by ring
-            linarith
-          calc
-            (({F ∈ formsSet ι n X | evalForm F xy.1 xy.2 = h}).ncard : ℝ)
-                ≤ (4 * (n : ℝ) * (Ideal.absNorm d_id : ℝ) ^ ((1 : ℝ) / (d : ℝ)) * X /
-                    max ‖ι (xy.1 : K)‖ ‖ι (xy.2 : K)‖ + 1) ^ (d * n) := hlat
-            _ ≤ (6 * (n : ℝ) * Nh ^ ((1 : ℝ) / (d : ℝ)) * X / (2 : ℝ) ^ j) ^ (d * n) :=
-              pow_le_pow_left₀ (by positivity) h4_le (d * n)
-            _ = (6 * (n : ℝ) * Nh ^ ((1 : ℝ) / (d : ℝ))) ^ (d * n) * X ^ (d * n) * ((2 : ℝ) ^ (d * n * j))⁻¹ := by
-              rw [div_pow, mul_pow, div_eq_mul_inv, ← pow_mul, mul_comm j (d * n)]
-        have hSh_nc : ((Shell1 j).ncard : ℝ) ≤
-            ∑ xy ∈ PairsJ, (({F ∈ formsSet ι n X | evalForm F xy.1 xy.2 = h}).ncard : ℝ) := by
-          have hfin_u : ∀ xy ∈ PairsJ, ({F ∈ formsSet ι n X | evalForm F xy.1 xy.2 = h}).Finite :=
-            fun _ _ => (formsSet_finite hK ι n X).subset (fun _ hF => hF.1)
-          have h1 : (Shell1 j).ncard ≤ (⋃ xy ∈ PairsJ, {F ∈ formsSet ι n X | evalForm F xy.1 xy.2 = h}).ncard :=
-            Set.ncard_le_ncard hSh_sub (PairsJ.finite_toSet.biUnion hfin_u)
-          have hbi : (⋃ xy ∈ PairsJ, {F ∈ formsSet ι n X | evalForm F xy.1 xy.2 = h}) =
-              ((PairsJ.attach.biUnion fun xy => (hfin_u xy.1 xy.2).toFinset) : Set (Fin (n + 1) → 𝓞 K)) := by
-            ext F; simp only [Set.mem_iUnion, Finset.mem_coe, Finset.mem_biUnion, Finset.mem_attach, true_and,
-              Subtype.exists, Set.Finite.mem_toFinset]
-          have h2 : (⋃ xy ∈ PairsJ, {F ∈ formsSet ι n X | evalForm F xy.1 xy.2 = h}).ncard ≤
-              ∑ xy ∈ PairsJ, ({F ∈ formsSet ι n X | evalForm F xy.1 xy.2 = h}).ncard := by
-            rw [hbi, Set.ncard_coe_finset]
-            calc
-              (PairsJ.attach.biUnion fun xy => (hfin_u xy.1 xy.2).toFinset).card
-                  ≤ ∑ xy ∈ PairsJ.attach, (hfin_u xy.1 xy.2).toFinset.card := Finset.card_biUnion_le
-              _ = ∑ xy ∈ PairsJ.attach, ({F ∈ formsSet ι n X | evalForm F xy.1.1 xy.1.2 = h}).ncard := by
-                refine Finset.sum_congr rfl fun xy _ => ?_
-                rw [← Set.ncard_coe_finset, Set.Finite.coe_toFinset]
-              _ = ∑ xy ∈ PairsJ, ({F ∈ formsSet ι n X | evalForm F xy.1 xy.2 = h}).ncard :=
-                Finset.sum_attach PairsJ (fun xy => ({F ∈ formsSet ι n X | evalForm F xy.1 xy.2 = h}).ncard)
-          exact_mod_cast (h1.trans h2)
-        have hpow_ratio : (2 : ℝ) ^ (2 * d * j) * ((2 : ℝ) ^ (d * n * j))⁻¹ ≤ (1 / 2 : ℝ) ^ j := by
-          have hle_exp : 2 * d * j + j ≤ d * n * j := by
-            have : (2 * d + 1) ≤ d * n := by nlinarith
-            nlinarith
-          have h1 : (2 : ℝ) ^ (2 * d * j + j) ≤ (2 : ℝ) ^ (d * n * j) := pow_le_pow_right₀ (by norm_num) hle_exp
-          rw [pow_add] at h1
-          rw [one_div, inv_pow, ← div_eq_mul_inv, div_le_iff₀ (pow_pos (by norm_num) _)]
-          calc
-            (2 : ℝ) ^ (2 * d * j) = ((2 : ℝ) ^ (2 * d * j) * (2 : ℝ) ^ j) * ((2 : ℝ) ^ j)⁻¹ := by
-              field_simp [ne_of_gt (pow_pos (by norm_num : (0 : ℝ) < 2) j)]
-            _ ≤ (2 : ℝ) ^ (d * n * j) * ((2 : ℝ) ^ j)⁻¹ := mul_le_mul_of_nonneg_right h1 (by positivity)
-            _ = ((2 : ℝ) ^ j)⁻¹ * (2 : ℝ) ^ (d * n * j) := by ring
-        calc
-          ((Shell1 j).ncard : ℝ)
-              ≤ ∑ xy ∈ PairsJ, (({F ∈ formsSet ι n X | evalForm F xy.1 xy.2 = h}).ncard : ℝ) := hSh_nc
-          _ ≤ ∑ _xy ∈ PairsJ, ((6 * (n : ℝ) * Nh ^ ((1 : ℝ) / (d : ℝ))) ^ (d * n) * X ^ (d * n) * ((2 : ℝ) ^ (d * n * j))⁻¹) :=
-            Finset.sum_le_sum hfib_le
-          _ = (PairsJ.card : ℝ) * ((6 * (n : ℝ) * Nh ^ ((1 : ℝ) / (d : ℝ))) ^ (d * n) * X ^ (d * n) * ((2 : ℝ) ^ (d * n * j))⁻¹) := by
-            rw [Finset.sum_const, nsmul_eq_mul]
-          _ ≤ ((6 : ℝ) ^ (2 * d) * (2 : ℝ) ^ (2 * d * j)) *
-                ((6 * (n : ℝ) * Nh ^ ((1 : ℝ) / (d : ℝ))) ^ (d * n) * X ^ (d * n) * ((2 : ℝ) ^ (d * n * j))⁻¹) :=
-            mul_le_mul_of_nonneg_right hP_card (by positivity)
-          _ = (6 : ℝ) ^ (2 * d) * (6 * (n : ℝ) * Nh ^ ((1 : ℝ) / (d : ℝ))) ^ (d * n) * X ^ (d * n) *
-                ((2 : ℝ) ^ (2 * d * j) * ((2 : ℝ) ^ (d * n * j))⁻¹) := by ring
-          _ ≤ (6 : ℝ) ^ (2 * d) * (6 * (n : ℝ) * Nh ^ ((1 : ℝ) / (d : ℝ))) ^ (d * n) * X ^ (d * n) * ((1 / 2 : ℝ) ^ j) :=
-            mul_le_mul_of_nonneg_left hpow_ratio (by positivity)
-      have hgeom : ∑ j ∈ Finset.range L, ((1 / 2 : ℝ) ^ j) ≤ 2 := by
-        rw [geom_sum_eq (by norm_num : (1 / 2 : ℝ) ≠ 1)]
-        have h1 : ((1 / 2 : ℝ) ^ L - 1) / (1 / 2 - 1) = 2 - 2 * (1 / 2 : ℝ) ^ L := by ring
-        have h2 : 0 ≤ (1 / 2 : ℝ) ^ L := by positivity
-        linarith
-      have hS1_nc : (S1.ncard : ℝ) ≤ ∑ j ∈ Finset.range L, ((Shell1 j).ncard : ℝ) := by
-        have hfin_s : ∀ j ∈ Finset.range L, (Shell1 j).Finite :=
-          fun _ _ => (formsSet_finite hK ι n X).subset (fun _ hF => hF.1)
-        have h1 : S1.ncard ≤ (⋃ j ∈ Finset.range L, Shell1 j).ncard :=
-          Set.ncard_le_ncard hS1_sub ((Finset.range L).finite_toSet.biUnion hfin_s)
-        have hbi : (⋃ j ∈ Finset.range L, Shell1 j) =
-            (((Finset.range L).attach.biUnion fun j => (hfin_s j.1 j.2).toFinset) : Set (Fin (n + 1) → 𝓞 K)) := by
-          ext F; simp only [Set.mem_iUnion, Finset.mem_coe, Finset.mem_biUnion, Finset.mem_attach, true_and,
-            Subtype.exists, Set.Finite.mem_toFinset]
-        have h2 : (⋃ j ∈ Finset.range L, Shell1 j).ncard ≤ ∑ j ∈ Finset.range L, (Shell1 j).ncard := by
-          rw [hbi, Set.ncard_coe_finset]
-          calc
-            ((Finset.range L).attach.biUnion fun j => (hfin_s j.1 j.2).toFinset).card
-                ≤ ∑ j ∈ (Finset.range L).attach, (hfin_s j.1 j.2).toFinset.card := Finset.card_biUnion_le
-            _ = ∑ j ∈ (Finset.range L).attach, (Shell1 j.1).ncard := by
-              refine Finset.sum_congr rfl fun j _ => ?_
-              rw [← Set.ncard_coe_finset, Set.Finite.coe_toFinset]
-            _ = ∑ j ∈ Finset.range L, (Shell1 j).ncard := Finset.sum_attach (Finset.range L) (fun j => (Shell1 j).ncard)
-        exact_mod_cast (h1.trans h2)
-      calc
-        (S1.ncard : ℝ) ≤ ∑ j ∈ Finset.range L, ((Shell1 j).ncard : ℝ) := hS1_nc
-        _ ≤ ∑ j ∈ Finset.range L, ((6 : ℝ) ^ (2 * d) * (6 * (n : ℝ) * Nh ^ ((1 : ℝ) / (d : ℝ))) ^ (d * n) *
-              X ^ (d * n) * ((1 / 2 : ℝ) ^ j)) := Finset.sum_le_sum hSh_bd
-        _ = (6 : ℝ) ^ (2 * d) * (6 * (n : ℝ) * Nh ^ ((1 : ℝ) / (d : ℝ))) ^ (d * n) * X ^ (d * n) *
-              ∑ j ∈ Finset.range L, ((1 / 2 : ℝ) ^ j) := by rw [← Finset.mul_sum]
-        _ ≤ (6 : ℝ) ^ (2 * d) * (6 * (n : ℝ) * Nh ^ ((1 : ℝ) / (d : ℝ))) ^ (d * n) * X ^ (d * n) * 2 :=
-          mul_le_mul_of_nonneg_left hgeom (by positivity)
-        _ = C_r1 * X ^ (d * n) := by dsimp only [C_r1]; ring
-    -- Range 2: `R₀ < R < ‖ι h‖ + 1` → at most 1 form per pair `(x₁, x₂)` → `≤ C_r2`!
-    have hS2_bd : (S2.ncard : ℝ) ≤ C_r2 := by
-      let S2Fin := hS2_fin.toFinset
-      have hwit2 : ∀ F : {F // F ∈ S2Fin}, ∃ x₁ x₂ : 𝓞 K, evalForm F.1 x₁ x₂ = h ∧
-          Ideal.span ({x₁, x₂} : Set (𝓞 K)) = d_id ∧ R₀ < max ‖ι (x₁ : K)‖ ‖ι (x₂ : K)‖ ∧
-          max ‖ι (x₁ : K)‖ ‖ι (x₂ : K)‖ < ‖ι (h : K)‖ + 1 :=
-        fun F => (hS2_fin.mem_toFinset.mp F.2).2
-      choose x1of x2of hev2 hsp2 hgt2 hlt2 using hwit2
-      have hinj2 : Function.Injective (fun F : {F // F ∈ S2Fin} => (x1of F, x2of F)) := by
-        intro F₁ F₂ heq
-        have hx1_eq : x1of F₁ = x1of F₂ := congrArg Prod.fst heq
-        have hx2_eq : x2of F₁ = x2of F₂ := congrArg Prod.snd heq
-        have hx_ne : x1of F₁ ≠ 0 ∨ x2of F₁ ≠ 0 := by
-          by_contra h0; push Not at h0
-          have h1 := hgt2 F₁; simp [h0.1, h0.2] at h1; linarith
-        have huniq := (lattice_bound_content_ideal hK ι (show 1 ≤ n by omega) (x1of F₁) (x2of F₁) hx_ne h (X := X) (by linarith)).2.2
-        rw [hsp2 F₁] at huniq
-        have hle1 := huniq (hgt2 F₁)
-        by_contra hne_F
-        have hne_val : F₁.1 ≠ F₂.1 := fun h => hne_F (Subtype.ext h)
-        have hpair_sub : ({F₁.1, F₂.1} : Set (Fin (n + 1) → 𝓞 K)) ⊆ {F ∈ formsSet ι n X | evalForm F (x1of F₁) (x2of F₁) = h} := by
-          rintro F (rfl | rfl)
-          · exact ⟨(hS2_fin.mem_toFinset.mp F₁.2).1, hev2 F₁⟩
-          · exact ⟨(hS2_fin.mem_toFinset.mp F₂.2).1, by rw [hx1_eq, hx2_eq]; exact hev2 F₂⟩
-        have h2le : 2 ≤ ({F ∈ formsSet ι n X | evalForm F (x1of F₁) (x2of F₁) = h}).ncard := by
-          have hfin_e : ({F ∈ formsSet ι n X | evalForm F (x1of F₁) (x2of F₁) = h}).Finite :=
-            (formsSet_finite hK ι n X).subset (fun _ hF => hF.1)
-          have hpair_card : ({F₁.1, F₂.1} : Set (Fin (n + 1) → 𝓞 K)).ncard = 2 := Set.ncard_pair hne_val
-          rw [← hpair_card]; exact Set.ncard_le_ncard hpair_sub hfin_e
-        omega
-      let BallH := (ballSet_finite hK ι (‖ι (h : K)‖ + 1)).toFinset
-      have hsub2 : S2Fin.attach.image (fun F => (x1of F, x2of F)) ⊆ BallH ×ˢ BallH := by
-        intro xy hxy
-        rcases Finset.mem_image.mp hxy with ⟨F, _, rfl⟩
-        exact Finset.mem_product.mpr
-          ⟨(ballSet_finite hK ι _).mem_toFinset.mpr ((le_max_left _ _).trans (le_of_lt (hlt2 F))),
-           (ballSet_finite hK ι _).mem_toFinset.mpr ((le_max_right _ _).trans (le_of_lt (hlt2 F)))⟩
-      have hS2_le : S2.ncard ≤ BallH.card * BallH.card := by
-        have h1 : S2.ncard = S2Fin.attach.card := by
-          rw [Finset.card_attach, ← Set.ncard_coe_finset, Set.Finite.coe_toFinset]
-        rw [h1, ← Finset.card_image_of_injective _ hinj2]
-        exact (Finset.card_le_card hsub2).trans (by rw [Finset.card_product])
-      have hBH : (BallH.card : ℝ) ≤ (3 * (‖ι (h : K)‖ + 1)) ^ d := by
-        rw [← Set.ncard_coe_finset, Set.Finite.coe_toFinset]
-        exact ballCount_le_three_pow hK ι (by linarith)
-      calc
-        (S2.ncard : ℝ) ≤ (BallH.card : ℝ) * (BallH.card : ℝ) := by exact_mod_cast hS2_le
-        _ ≤ (3 * (‖ι (h : K)‖ + 1)) ^ d * (3 * (‖ι (h : K)‖ + 1)) ^ d :=
-          mul_le_mul hBH hBH (Nat.cast_nonneg _) (by positivity)
-        _ = C_r2 := by dsimp only [C_r2]; rw [show 2 * d = d + d by omega, pow_add]
-    -- Range 3: `R > R₀`, `R ≥ |h| + 1`, `R ≤ Y` → split by `|x₁| ≤ |x₂|` vs `|x₂| ≤ |x₁|` and apply Lemma 1.3!
-    have hS3_bd : (S3.ncard : ℝ) ≤ C_r3 * X ^ d * Y ^ ((d : ℝ) + (d : ℝ) / 100) := by
-      -- Symmetric helper: count `F ∈ formsSet ι n X` with a witness `(x₁, x₂)` satisfying `|x₁| ≤ |x₂|`, `R₀ < |x₂|`, `|h| + 1 ≤ |x₂| ≤ Y`
-      have hhalf_bd : ∀ (T : Set (Fin (n + 1) → 𝓞 K)),
-          (∀ F ∈ T, F ∈ formsSet ι n X ∧ ∃ x₁ x₂ : 𝓞 K, evalForm F x₁ x₂ = h ∧
-            Ideal.span ({x₁, x₂} : Set (𝓞 K)) = d_id ∧
-            ‖ι (x₁ : K)‖ ≤ ‖ι (x₂ : K)‖ ∧ R₀ < ‖ι (x₂ : K)‖ ∧
-            ‖ι (h : K)‖ + 1 ≤ ‖ι (x₂ : K)‖ ∧ ‖ι (x₂ : K)‖ ≤ Y) →
-          (T.ncard : ℝ) ≤ (3 : ℝ) ^ d * (3 : ℝ) ^ d * C_cong * Nh * C_om * X ^ d * Y ^ ((d : ℝ) + (d : ℝ) / 100) := by
-        intro T hT
-        have hT_fin : T.Finite := (formsSet_finite hK ι n X).subset (fun F hF => (hT F hF).1)
-        let TFin := hT_fin.toFinset
-        choose x1t x2t hevt hspt hle12 hgtR0 hgeH hleY using fun F : {F // F ∈ TFin} => (hT F.1 (hT_fin.mem_toFinset.mp F.2)).2
-        -- Injection `F ↦ (F 0, x2t F, x1t F)`! (Because `(x1t F, x2t F)` uniquely determines `F` by Lemma 1.2!)
-        have hinj3 : Function.Injective (fun F : {F // F ∈ TFin} => (F.1 0, x2t F, x1t F)) := by
-          intro F₁ F₂ heq
-          have hx2_eq : x2t F₁ = x2t F₂ := congrArg (fun t => t.2.1) heq
-          have hx1_eq : x1t F₁ = x1t F₂ := congrArg (fun t => t.2.2) heq
-          have hx2_ne : x2t F₁ ≠ 0 := by
-            intro h0; have h1 := hgeH F₁; rw [h0] at h1; simp only [ZeroMemClass.coe_zero, map_zero, norm_zero] at h1; linarith
-          have huniq := (lattice_bound_content_ideal hK ι (show 1 ≤ n by omega) (x1t F₁) (x2t F₁) (Or.inr hx2_ne) h (X := X) (by linarith)).2.2
-          rw [hspt F₁, max_eq_right (hle12 F₁)] at huniq
-          have hle1 := huniq (hgtR0 F₁)
-          by_contra hne_F
-          have hne_val : F₁.1 ≠ F₂.1 := fun h => hne_F (Subtype.ext h)
-          have hpair_sub : ({F₁.1, F₂.1} : Set (Fin (n + 1) → 𝓞 K)) ⊆ {F ∈ formsSet ι n X | evalForm F (x1t F₁) (x2t F₁) = h} := by
-            rintro F (rfl | rfl)
-            · exact ⟨(hT F₁.1 (hT_fin.mem_toFinset.mp F₁.2)).1, hevt F₁⟩
-            · exact ⟨(hT F₂.1 (hT_fin.mem_toFinset.mp F₂.2)).1, by rw [hx1_eq, hx2_eq]; exact hevt F₂⟩
-          have h2le : 2 ≤ ({F ∈ formsSet ι n X | evalForm F (x1t F₁) (x2t F₁) = h}).ncard := by
-            have hfin_e : ({F ∈ formsSet ι n X | evalForm F (x1t F₁) (x2t F₁) = h}).Finite :=
-              (formsSet_finite hK ι n X).subset (fun _ hF => hF.1)
-            rw [← Set.ncard_pair hne_val]; exact Set.ncard_le_ncard hpair_sub hfin_e
-          omega
-        -- Partition `TFin.attach` by `(a₀, x₂) = (F.1 0, x2t F)`!
-        let BallX := (ballSet_finite hK ι X).toFinset
-        let BallY := (ballSet_finite hK ι Y).toFinset
-        let A2Img := TFin.attach.image (fun F => (F.1 0, x2t F))
-        have hA2_sub : A2Img ⊆ BallX ×ˢ BallY := by
-          intro ax hax
-          rcases Finset.mem_image.mp hax with ⟨F, _, rfl⟩
-          exact Finset.mem_product.mpr
-            ⟨(ballSet_finite hK ι X).mem_toFinset.mpr
-              ((Finset.le_sup' (f := fun j : Fin (n + 1) => ‖ι (F.1 j : K)‖) (Finset.mem_univ 0)).trans (hT F.1 (hT_fin.mem_toFinset.mp F.2)).1),
-             (ballSet_finite hK ι Y).mem_toFinset.mpr (hleY F)⟩
-        have hA2_card : (A2Img.card : ℝ) ≤ (3 * X) ^ d * (3 * Y) ^ d := by
-          have h1 : A2Img.card ≤ BallX.card * BallY.card :=
-            (Finset.card_le_card hA2_sub).trans (by rw [Finset.card_product])
-          have hBX : (BallX.card : ℝ) ≤ (3 * X) ^ d := by
-            rw [← Set.ncard_coe_finset, Set.Finite.coe_toFinset]; exact ballCount_le_three_pow hK ι hX
-          have hBY : (BallY.card : ℝ) ≤ (3 * Y) ^ d := by
-            rw [← Set.ncard_coe_finset, Set.Finite.coe_toFinset]; exact ballCount_le_three_pow hK ι hY
-          calc
-            (A2Img.card : ℝ) ≤ (BallX.card : ℝ) * (BallY.card : ℝ) := by exact_mod_cast h1
-            _ ≤ (3 * X) ^ d * (3 * Y) ^ d := mul_le_mul hBX hBY (Nat.cast_nonneg _) (by positivity)
-        -- Bound each `(a₀, x₂)`-fiber using Lemma 1.3 (`congruence_lemma_content_ideal`) + `omegaIdeal_pow_bound`!
-        have hfib3 : ∀ ax ∈ A2Img,
-            ((TFin.attach.filter (fun F => (F.1 0, x2t F) = ax)).card : ℝ) ≤
-              C_cong * Nh * C_om * Y ^ ((d : ℝ) / 100) := by
-          intro ax hax
-          rcases Finset.mem_image.mp hax with ⟨F₀, _, rfl⟩
-          set a₀ := F₀.1 0 with ha₀_def
-          set x₂ := x2t F₀ with hx₂_def
-          have hx2_ne : x₂ ≠ 0 := by
-            intro h0; have h1 := hgeH F₀; rw [← hx₂_def, h0] at h1; simp only [ZeroMemClass.coe_zero, map_zero, norm_zero] at h1; linarith
-          have hx2_mem_d : x₂ ∈ d_id := (hspt F₀) ▸ Ideal.subset_span (Set.mem_insert_of_mem _ rfl)
-          have hd_dvd_x2 : d_id ∣ Ideal.span ({x₂} : Set (𝓞 K)) :=
-            Ideal.dvd_iff_le.mpr (Ideal.span_le.mpr (Set.singleton_subset_iff.mpr hx2_mem_d))
-          rcases hd_dvd_x2 with ⟨v, hv_eq⟩
-          have hv_ne : v ≠ ⊥ := fun h0 => mt Ideal.span_singleton_eq_bot.mp hx2_ne (by rw [hv_eq, h0, Ideal.mul_bot])
-          -- Show `a₀ ≠ 0` (otherwise `x₂ ∣ h`, contradicting `‖ι x₂‖ ≥ ‖ι h‖ + 1`)!
-          have ha0_ne : a₀ ≠ 0 := by
-            intro ha0
-            have hx2_dvd_h : x₂ ∣ h := by
-              rw [← hevt F₀]; unfold evalForm
-              rw [Fin.sum_univ_succ, ← ha₀_def, ha0, zero_mul, zero_mul, zero_add]
-              refine Finset.dvd_sum fun i _ => ?_
-              rw [Fin.val_succ, pow_succ, ← hx₂_def]
-              exact dvd_mul_of_dvd_right (dvd_mul_left x₂ _) _
-            rcases hx2_dvd_h with ⟨q, hq⟩
-            have hq_ne : q ≠ 0 := fun h0 => hh (by rw [hq, h0, mul_zero])
-            have hq_ge1 : 1 ≤ ‖ι (q : K)‖ := one_le_norm_of_ne_zero hK ι hq_ne
-            have hnorm_h : ‖ι (h : K)‖ = ‖ι (x₂ : K)‖ * ‖ι (q : K)‖ := by rw [hq]; push_cast; rw [map_mul, norm_mul]
-            have h1 : ‖ι (x₂ : K)‖ ≤ ‖ι (h : K)‖ := by
-              rw [hnorm_h]; exact le_mul_of_one_le_right (norm_nonneg _) hq_ge1
-            linarith [hgeH F₀]
-          -- Map fiber injectively to `x1t F ∈ Sol`!
-          let Fib := TFin.attach.filter (fun F => (F.1 0, x2t F) = (a₀, x₂))
-          have hinj_x1 : Set.InjOn x1t (Fib : Set _) := by
-            intro F₁ hF₁ F₂ hF₂ hx1_eq
-            have h1 := (Finset.mem_filter.mp hF₁).2
-            have h2 := (Finset.mem_filter.mp hF₂).2
-            have h12 : (F₁.1 0, x2t F₁) = (F₂.1 0, x2t F₂) := h1.trans h2.symm
-            have hF0 : F₁.1 0 = F₂.1 0 := congrArg Prod.fst h12
-            have hx2 : x2t F₁ = x2t F₂ := congrArg Prod.snd h12
-            exact hinj3 (show (F₁.1 0, x2t F₁, x1t F₁) = (F₂.1 0, x2t F₂, x1t F₂) by rw [hF0, hx2, hx1_eq])
-          have hsub_sol : ((Fib.image x1t) : Set (𝓞 K)) ⊆
-              {x₁ : 𝓞 K | x₁ ∈ d_id ∧ ‖ι (x₁ : K)‖ ≤ ‖ι (x₂ : K)‖ ∧
-                Ideal.span ({x₁, x₂} : Set (𝓞 K)) = d_id ∧
-                a₀ * x₁ ^ n - h ∈ Ideal.span ({x₂} : Set (𝓞 K)) * d_id ^ (n - 1)} := by
-            intro x₁ hx₁
-            rcases Finset.mem_image.mp (Finset.mem_coe.mp hx₁) with ⟨F, hF, rfl⟩
-            have hFeq := (Finset.mem_filter.mp hF).2
-            have hF0 : F.1 0 = a₀ := congrArg Prod.fst hFeq
-            have hFx2 : x2t F = x₂ := congrArg Prod.snd hFeq
-            refine ⟨(hspt F) ▸ Ideal.subset_span (Set.mem_insert _ _),
-                    by rw [← hFx2]; exact hle12 F,
-                    by rw [← hFx2]; exact hspt F, ?_⟩
-            have hdiff : a₀ * (x1t F) ^ n - h =
-                -(∑ i : Fin n, F.1 i.succ * (x1t F) ^ (n - i.succ.1) * x₂ ^ i.succ.1) := by
-              have hev := hevt F
-              unfold evalForm at hev
-              rw [Fin.sum_univ_succ, hF0, hFx2] at hev
-              simp only [Fin.val_zero, Nat.sub_zero, pow_zero, mul_one] at hev
-              linear_combination hev
-            rw [hdiff]
-            refine Submodule.neg_mem _ (Submodule.sum_mem _ fun i _ => ?_)
-            have hx1_d : x1t F ∈ d_id := (hspt F) ▸ Ideal.subset_span (Set.mem_insert _ _)
-            have hx2_d : x₂ ∈ d_id := hx2_mem_d
-            have hterm : (x1t F) ^ (n - i.succ.1) * x₂ ^ i.succ.1 ∈ Ideal.span ({x₂} : Set (𝓞 K)) * d_id ^ (n - 1) := by
-              rw [Fin.val_succ, pow_succ]
-              have hre : (x1t F) ^ (n - (i.1 + 1)) * (x₂ ^ i.1 * x₂) =
-                  x₂ * ((x1t F) ^ (n - 1 - i.1) * x₂ ^ i.1) := by
-                rw [show n - (i.1 + 1) = n - 1 - i.1 by omega]; ring
-              rw [hre]
-              have hpow : d_id ^ (n - 1 - i.1) * d_id ^ i.1 = d_id ^ (n - 1) := by
-                rw [← pow_add, Nat.sub_add_cancel (by have := i.2; omega)]
-              refine Ideal.mul_mem_mul (Ideal.subset_span rfl) ?_
-              rw [← hpow]
-              exact Ideal.mul_mem_mul (Ideal.pow_mem_pow hx1_d _) (Ideal.pow_mem_pow hx2_d _)
-            rw [mul_assoc]; exact Ideal.mul_mem_left _ _ hterm
-          have hcg := hcong hh hd_ne hv_ne hdn_dvd ha0_ne hx2_ne hv_eq
-          have hnc : Fib.card ≤ ({x₁ : 𝓞 K | x₁ ∈ d_id ∧ ‖ι (x₁ : K)‖ ≤ ‖ι (x₂ : K)‖ ∧
-              Ideal.span ({x₁, x₂} : Set (𝓞 K)) = d_id ∧
-              a₀ * x₁ ^ n - h ∈ Ideal.span ({x₂} : Set (𝓞 K)) * d_id ^ (n - 1)}).ncard := by
-            rw [← Finset.card_image_of_injOn hinj_x1, ← Set.ncard_coe_finset]
-            exact Set.ncard_le_ncard hsub_sol hcg.1
-          have hNv_le : (Ideal.absNorm v : ℝ) ≤ Y ^ d := by
-            have h1 : Ideal.absNorm v ≤ Ideal.absNorm (Ideal.span ({x₂} : Set (𝓞 K))) := by
-              rw [hv_eq, map_mul]
-              exact Nat.le_mul_of_pos_left _ (Nat.pos_of_ne_zero (mt Ideal.absNorm_eq_zero_iff.mp hd_ne))
-            have h2 : (Ideal.absNorm (Ideal.span ({x₂} : Set (𝓞 K))) : ℝ) ≤ Y ^ d := by
-              rw [← norm_pow_finrank_eq_absNorm_span hK ι x₂]
-              exact pow_le_pow_left₀ (norm_nonneg _) (hleY F₀) d
-            exact (Nat.cast_le.mpr h1).trans h2
-          have hom_v := hom v hv_ne
-          have hNv_rpow : (Ideal.absNorm v : ℝ) ^ ((1 : ℝ) / 100) ≤ Y ^ ((d : ℝ) / 100) := by
-            calc
-              (Ideal.absNorm v : ℝ) ^ ((1 : ℝ) / 100) ≤ (Y ^ d) ^ ((1 : ℝ) / 100) :=
-                Real.rpow_le_rpow (Nat.cast_nonneg _) hNv_le (by norm_num)
-              _ = Y ^ ((d : ℝ) / 100) := by
-                rw [← Real.rpow_natCast Y d, ← Real.rpow_mul (by linarith)]; ring_nf
-          calc
-            (Fib.card : ℝ) ≤ C_cong * Nh * (n : ℝ) ^ omegaIdeal v := (Nat.cast_le.mpr hnc).trans hcg.2
-            _ ≤ C_cong * Nh * (C_om * Y ^ ((d : ℝ) / 100)) :=
-              mul_le_mul_of_nonneg_left (hom_v.trans (mul_le_mul_of_nonneg_left hNv_rpow (le_of_lt hCom_pos))) (by positivity)
-            _ = C_cong * Nh * C_om * Y ^ ((d : ℝ) / 100) := by ring
-        have hT_eq : T.ncard = TFin.attach.card := by
-          rw [Finset.card_attach, ← Set.ncard_coe_finset, Set.Finite.coe_toFinset]
-        have hYd_add : Y ^ d * Y ^ ((d : ℝ) / 100) = Y ^ ((d : ℝ) + (d : ℝ) / 100) := by
-          rw [← Real.rpow_natCast Y d, ← Real.rpow_add (by linarith)]
-        rw [hT_eq]
-        calc
-          (TFin.attach.card : ℝ) = ∑ ax ∈ A2Img, ((TFin.attach.filter (fun F => (F.1 0, x2t F) = ax)).card : ℝ) := by
-            rw [← Nat.cast_sum, Finset.card_eq_sum_card_fiberwise
-              (f := fun F : {F // F ∈ TFin} => (F.1 0, x2t F)) (fun F hF => Finset.mem_image_of_mem _ hF)]
-          _ ≤ ∑ _ax ∈ A2Img, (C_cong * Nh * C_om * Y ^ ((d : ℝ) / 100)) := Finset.sum_le_sum hfib3
-          _ = (A2Img.card : ℝ) * (C_cong * Nh * C_om * Y ^ ((d : ℝ) / 100)) := by rw [Finset.sum_const, nsmul_eq_mul]
-          _ ≤ ((3 * X) ^ d * (3 * Y) ^ d) * (C_cong * Nh * C_om * Y ^ ((d : ℝ) / 100)) :=
-            mul_le_mul_of_nonneg_right hA2_card (by positivity)
-          _ = (3 : ℝ) ^ d * (3 : ℝ) ^ d * C_cong * Nh * C_om * X ^ d * (Y ^ d * Y ^ ((d : ℝ) / 100)) := by
-            rw [mul_pow, mul_pow]; ring
-          _ = (3 : ℝ) ^ d * (3 : ℝ) ^ d * C_cong * Nh * C_om * X ^ d * Y ^ ((d : ℝ) + (d : ℝ) / 100) := by
-            rw [hYd_add]
-      -- Split `S3` into `S3a` (`|x₁| ≤ |x₂|`) and `S3b` (`|x₂| ≤ |x₁|`, reversed via `F ↦ F ∘ Fin.rev`)!
-      let S3a : Set (Fin (n + 1) → 𝓞 K) :=
-        {F ∈ formsSet ι n X | ∃ x₁ x₂ : 𝓞 K, evalForm F x₁ x₂ = h ∧
-          Ideal.span ({x₁, x₂} : Set (𝓞 K)) = d_id ∧
-          ‖ι (x₁ : K)‖ ≤ ‖ι (x₂ : K)‖ ∧ R₀ < ‖ι (x₂ : K)‖ ∧
-          ‖ι (h : K)‖ + 1 ≤ ‖ι (x₂ : K)‖ ∧ ‖ι (x₂ : K)‖ ≤ Y}
-      let S3b : Set (Fin (n + 1) → 𝓞 K) :=
-        {F ∈ formsSet ι n X | ∃ x₁ x₂ : 𝓞 K, evalForm F x₁ x₂ = h ∧
-          Ideal.span ({x₁, x₂} : Set (𝓞 K)) = d_id ∧
-          ‖ι (x₂ : K)‖ ≤ ‖ι (x₁ : K)‖ ∧ R₀ < ‖ι (x₁ : K)‖ ∧
-          ‖ι (h : K)‖ + 1 ≤ ‖ι (x₁ : K)‖ ∧ ‖ι (x₁ : K)‖ ≤ Y}
-      let revForm : (Fin (n + 1) → 𝓞 K) → (Fin (n + 1) → 𝓞 K) := fun F i => F i.rev
-      have hS3a_fin : S3a.Finite := (formsSet_finite hK ι n X).subset (fun _ hF => hF.1)
-      have hS3b_fin : S3b.Finite := (formsSet_finite hK ι n X).subset (fun _ hF => hF.1)
-      have hS3_sub : S3 ⊆ S3a ∪ S3b := by
-        intro F hF
-        rcases hF.2 with ⟨x₁, x₂, hev, hsp, hgtR, hgeH, hleY⟩
-        rcases le_total ‖ι (x₁ : K)‖ ‖ι (x₂ : K)‖ with h12 | h21
-        · rw [max_eq_right h12] at hgtR hgeH hleY
-          left; exact ⟨hF.1, x₁, x₂, hev, hsp, h12, hgtR, hgeH, hleY⟩
-        · rw [max_eq_left h21] at hgtR hgeH hleY
-          right; exact ⟨hF.1, x₁, x₂, hev, hsp, h21, hgtR, hgeH, hleY⟩
-      have hrev_inj : Function.Injective revForm := by
-        intro F₁ F₂ heq; funext i
-        have := congrFun heq i.rev; simpa [revForm] using this
-      have hrev_S3b : ∀ F ∈ revForm '' S3b, F ∈ formsSet ι n X ∧ ∃ x₁ x₂ : 𝓞 K, evalForm F x₁ x₂ = h ∧
-          Ideal.span ({x₁, x₂} : Set (𝓞 K)) = d_id ∧
-          ‖ι (x₁ : K)‖ ≤ ‖ι (x₂ : K)‖ ∧ R₀ < ‖ι (x₂ : K)‖ ∧
-          ‖ι (h : K)‖ + 1 ≤ ‖ι (x₂ : K)‖ ∧ ‖ι (x₂ : K)‖ ≤ Y := by
-        rintro _ ⟨F, hF, rfl⟩
-        rcases hF.2 with ⟨x₁, x₂, hev, hsp, h21, hgtR, hgeH, hleY⟩
-        refine ⟨?_, x₂, x₁, ?_, by rw [Set.pair_comm]; exact hsp, h21, hgtR, hgeH, hleY⟩
-        · change Finset.univ.sup' Finset.univ_nonempty (fun i : Fin (n + 1) => ‖ι (F i.rev : K)‖) ≤ X
-          rw [Finset.sup'_le_iff]
-          intro i _
-          exact (Finset.le_sup' (f := fun j : Fin (n + 1) => ‖ι (F j : K)‖) (Finset.mem_univ i.rev)).trans hF.1
-        · rw [← hev]; unfold evalForm revForm
-          refine Fintype.sum_equiv (Equiv.ofBijective Fin.rev ⟨Fin.rev_injective, Fin.rev_surjective⟩) _ _ fun i => ?_
-          have h1 : n - i.1 = i.rev.1 := by simp [Fin.val_rev]
-          have h2 : n - i.rev.1 = i.1 := by simp [Fin.val_rev]; omega
-          change F i.rev * x₂ ^ (n - i.1) * x₁ ^ i.1 = F i.rev * x₁ ^ (n - i.rev.1) * x₂ ^ i.rev.1
-          rw [h1, h2]; ring
-      have hS3b_eq : S3b.ncard = (revForm '' S3b).ncard := (Set.ncard_image_of_injective S3b hrev_inj).symm
-      have hS3a_le := hhalf_bd S3a fun _ hF => hF
-      have hS3b_le : (S3b.ncard : ℝ) ≤ (3 : ℝ) ^ d * (3 : ℝ) ^ d * C_cong * Nh * C_om * X ^ d * Y ^ ((d : ℝ) + (d : ℝ) / 100) := by
-        rw [hS3b_eq]; exact hhalf_bd (revForm '' S3b) hrev_S3b
-      have hS3_nc : (S3.ncard : ℝ) ≤ (S3a.ncard : ℝ) + (S3b.ncard : ℝ) := by
-        have h1 := (Set.ncard_le_ncard hS3_sub (hS3a_fin.union hS3b_fin)).trans (Set.ncard_union_le S3a S3b)
-        exact_mod_cast h1
-      calc
-        (S3.ncard : ℝ) ≤ (S3a.ncard : ℝ) + (S3b.ncard : ℝ) := hS3_nc
-        _ ≤ _ + _ := add_le_add hS3a_le hS3b_le
-        _ = C_r3 * X ^ d * Y ^ ((d : ℝ) + (d : ℝ) / 100) := by dsimp only [C_r3]; ring
-    -- Combine Ranges 1, 2, 3!
-    have hSd_nc : ((Small_d d_id).ncard : ℝ) ≤ (S1.ncard : ℝ) + (S2.ncard : ℝ) + (S3.ncard : ℝ) := by
-      have h1 := (Set.ncard_le_ncard hsplit_sub (hS1_fin.union (hS2_fin.union hS3_fin))).trans
-        (Set.ncard_union_le S1 (S2 ∪ S3))
-      have h2 := Set.ncard_union_le S2 S3
-      have h3 : (Small_d d_id).ncard ≤ S1.ncard + S2.ncard + S3.ncard := by omega
-      exact_mod_cast h3
-    have h1 : C_r1 ≤ C_per := (le_max_left _ _).trans (le_max_left _ _)
-    have h2 : C_r2 ≤ C_per := (le_max_right _ _).trans (le_max_left _ _)
-    have h3 : C_r3 ≤ C_per := le_max_right _ _
-    calc
-      ((Small_d d_id).ncard : ℝ) ≤ (S1.ncard : ℝ) + (S2.ncard : ℝ) + (S3.ncard : ℝ) := hSd_nc
-      _ ≤ C_r1 * X ^ (d * n) + C_r2 + C_r3 * X ^ d * Y ^ ((d : ℝ) + (d : ℝ) / 100) :=
-        add_le_add (add_le_add hS1_bd hS2_bd) hS3_bd
-      _ ≤ C_per * X ^ (d * n) + C_per + C_per * X ^ d * Y ^ ((d : ℝ) + (d : ℝ) / 100) := by
-        have hA := mul_le_mul_of_nonneg_right h1 (by positivity : (0 : ℝ) ≤ X ^ (d * n))
-        have hC := mul_le_mul_of_nonneg_right h3 (by positivity : (0 : ℝ) ≤ X ^ d * Y ^ ((d : ℝ) + (d : ℝ) / 100))
-        linarith
-      _ = C_per * (X ^ (d * n) + 1 + X ^ d * Y ^ ((d : ℝ) + (d : ℝ) / 100)) := by ring
-  -- Sum over `d_id ∈ DSet`!
-  have hSm_nc : (Small.ncard : ℝ) ≤ ∑ d_id ∈ DSet, ((Small_d d_id).ncard : ℝ) := by
-    have hfin_u : ∀ d_id ∈ DSet, (Small_d d_id).Finite := fun d_id hd => (hd_bd d_id hd).1
-    have h1 : Small.ncard ≤ (⋃ d_id ∈ DSet, Small_d d_id).ncard :=
-      Set.ncard_le_ncard hSmall_sub (DSet.finite_toSet.biUnion hfin_u)
-    have hbi : (⋃ d_id ∈ DSet, Small_d d_id) =
-        ((DSet.attach.biUnion fun d_id => (hfin_u d_id.1 d_id.2).toFinset) : Set (Fin (n + 1) → 𝓞 K)) := by
-      ext F; simp only [Set.mem_iUnion, Finset.mem_coe, Finset.mem_biUnion, Finset.mem_attach, true_and,
-        Subtype.exists, Set.Finite.mem_toFinset]
-    have h2 : (⋃ d_id ∈ DSet, Small_d d_id).ncard ≤ ∑ d_id ∈ DSet, (Small_d d_id).ncard := by
-      rw [hbi, Set.ncard_coe_finset]
-      calc
-        (DSet.attach.biUnion fun d_id => (hfin_u d_id.1 d_id.2).toFinset).card
-            ≤ ∑ d_id ∈ DSet.attach, (hfin_u d_id.1 d_id.2).toFinset.card := Finset.card_biUnion_le
-        _ = ∑ d_id ∈ DSet.attach, (Small_d d_id.1).ncard := by
-          refine Finset.sum_congr rfl fun d_id _ => ?_
-          rw [← Set.ncard_coe_finset, Set.Finite.coe_toFinset]
-        _ = ∑ d_id ∈ DSet, (Small_d d_id).ncard := Finset.sum_attach DSet (fun d_id => (Small_d d_id).ncard)
-    exact_mod_cast (h1.trans h2)
-  calc
-    (Small.ncard : ℝ) ≤ ∑ d_id ∈ DSet, ((Small_d d_id).ncard : ℝ) := hSm_nc
-    _ ≤ ∑ _d_id ∈ DSet, (C_per * (X ^ (d * n) + 1 + X ^ d * Y ^ ((d : ℝ) + (d : ℝ) / 100))) :=
-      Finset.sum_le_sum fun d_id hd => (hd_bd d_id hd).2
-    _ = (DSet.card : ℝ) * C_per * (X ^ (d * n) + 1 + X ^ d * Y ^ ((d : ℝ) + (d : ℝ) / 100)) := by
-      rw [Finset.sum_const, nsmul_eq_mul]; ring
-    _ ≤ C_tot * (X ^ (d * n) + 1 + X ^ d * Y ^ ((d : ℝ) + (d : ℝ) / 100)) := by
-      dsimp only [C_tot]
-      have hpos : 0 ≤ X ^ (d * n) + 1 + X ^ d * Y ^ ((d : ℝ) + (d : ℝ) / 100) := by positivity
-      linarith
 
 end Faye261207466

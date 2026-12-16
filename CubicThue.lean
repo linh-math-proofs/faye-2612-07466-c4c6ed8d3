@@ -1,6 +1,15 @@
 module
 
 public import CubicCusp
+public import UniversalHeight
+
+/-! # CubicThue: `𝓞 K` Chan–Koymans Cusp Bound (Theorem 2.4) and Cubic 100% Conjecture
+
+Proves Theorem 2.4 (`cusp_dyadic_count`, the `𝓞 K` Chan–Koymans cusp bound for arbitrary class
+number `h_K ≥ 1`) and combines it with `UniversalHeight.cubic_hessian_cap` (Theorem 1.3(2),
+using only `Alpoge.SharpMordellConjecture.statement` with no `abc` axiom) to establish
+Conjecture 1.1 (`thue_conj_degree_three`) for binary cubic forms over `ℚ` and every imaginary
+quadratic field. -/
 
 @[expose] public section
 
@@ -2609,7 +2618,7 @@ theorem thue_conj_degree_three {K : Type} [Field K] [NumberField K]
   have hh_ge1 : 1 ≤ ‖ι (h : K)‖ := one_le_norm_of_ne_zero hK ι hh
   obtain ⟨C_sd, hCsd_pos, hsd⟩ := small_disc_cubic_count hK ι
   obtain ⟨c_low, hclow_pos, hclow⟩ := exists_formsCount_ge hK ι 3
-  obtain ⟨C₁, hC1_ge1, hhall⟩ := effective_hall_bound hK ι
+  obtain ⟨C₁, hC1_ge1, hhess⟩ := cubic_hessian_cap hK ι hh
   obtain ⟨C₀, hC0_ge1, hcusp⟩ := cusp_dyadic_count hK ι
   obtain ⟨C_bulk, hCbulk_pos, hbulk⟩ := bulk_cusp_count hK ι hC0_ge1
   obtain ⟨C_cusp, hCcusp_pos, hcusp_e⟩ := hcusp (0.005 * (d : ℝ)) (by positivity)
@@ -2629,13 +2638,13 @@ theorem thue_conj_degree_three {K : Type} [Field K] [NumberField K]
     have h4 : C_sd * (η / (2 * C_sd)) = η / 2 := by field_simp [ne_of_gt hCsd_pos]
     linarith
   obtain ⟨M_fib, hfib⟩ := cubic_fiber_bound hK ι hh hδ_pos
-  -- Upper bound on `(c₄, c₆)` pairs with `0 < |c₄³ - c₆²| ≤ B`: `O(B^(5d/6))`!
-  -- Specifically, for `B ≥ 1`, `#Pairs(B) ≤ C_pairs * B^(5d/6)`
+  -- Upper bound on `(c₄, c₆)` pairs with `0 < |c₄³ - c₆²| ≤ B` and `|c₄| ≤ C₁ B^(12/5)`: `O(B^(5d/6))`!
   let C_log : ℝ := (1 / Real.log 2 + 2) * (1 + 1 / (0.005 * (d : ℝ))) * C₁ ^ (0.01 * (d : ℝ))
   let C_pairs : ℝ := C_bulk + C_cusp * C_log * (1 + C₁ ^ ((d : ℝ) / 4))
   have hpairs_bd : ∀ B : ℝ, 1 ≤ B →
       let PSet : Set (𝓞 K × 𝓞 K) :=
-        {p | p.1 ^ 3 - p.2 ^ 2 ≠ 0 ∧ ‖ι ((p.1 ^ 3 - p.2 ^ 2 : 𝓞 K) : K)‖ ≤ B}
+        {p | p.1 ^ 3 - p.2 ^ 2 ≠ 0 ∧ ‖ι ((p.1 ^ 3 - p.2 ^ 2 : 𝓞 K) : K)‖ ≤ B ∧
+          ‖ι (p.1 : K)‖ ≤ C₁ * B ^ ((12 : ℝ) / 5)}
       PSet.Finite ∧ (PSet.ncard : ℝ) ≤ C_pairs * B ^ ((5 : ℝ) * (d : ℝ) / 6) := by
     intro B hB PSet
     have hB_pos : 0 < B := by linarith
@@ -2643,23 +2652,26 @@ theorem thue_conj_degree_three {K : Type} [Field K] [NumberField K]
       {p | p.1 ^ 3 - p.2 ^ 2 ≠ 0 ∧ ‖ι ((p.1 ^ 3 - p.2 ^ 2 : 𝓞 K) : K)‖ ≤ B ∧
         ‖ι (p.1 : K)‖ ≤ C₀ * B ^ ((2 : ℝ) / 3)}
     have hbk := hbulk B hB
-    -- Number of dyadic shells covering `[C₀ B^(2/3), C₁ B^(11/5)]`
-    let L : ℕ := Nat.ceil (Real.log (C₁ * B ^ ((11 : ℝ) / 5)) / Real.log 2) + 1
+    -- Number of dyadic shells covering `[C₀ B^(2/3), C₁ B^(12/5)]`
+    let L : ℕ := Nat.ceil (Real.log (C₁ * B ^ ((12 : ℝ) / 5)) / Real.log 2) + 1
     let Shell : ℕ → Set (𝓞 K × 𝓞 K) := fun j =>
       let Z := (2 : ℝ) ^ j * (C₀ * B ^ ((2 : ℝ) / 3))
       {p | p.1 ^ 3 - p.2 ^ 2 ≠ 0 ∧ ‖ι ((p.1 ^ 3 - p.2 ^ 2 : 𝓞 K) : K)‖ ≤ B ∧
+        ‖ι (p.1 : K)‖ ≤ C₁ * B ^ ((12 : ℝ) / 5) ∧
         Z ≤ ‖ι (p.1 : K)‖ ∧ ‖ι (p.1 : K)‖ < 2 * Z}
     have hShell_fin : ∀ j ∈ Finset.range L, (Shell j).Finite := by
       intro j _
       have hZ_ge : C₀ * B ^ ((2 : ℝ) / 3) ≤ (2 : ℝ) ^ j * (C₀ * B ^ ((2 : ℝ) / 3)) :=
         le_mul_of_one_le_left (by positivity) (one_le_pow₀ (by norm_num))
-      exact (hcusp_e B ((2 : ℝ) ^ j * (C₀ * B ^ ((2 : ℝ) / 3))) hB hZ_ge).1
+      refine (hcusp_e B ((2 : ℝ) ^ j * (C₀ * B ^ ((2 : ℝ) / 3))) hB hZ_ge).1.subset ?_
+      intro p hp
+      exact ⟨hp.1, hp.2.1, hp.2.2.2.1, hp.2.2.2.2⟩
     have hP_sub : PSet ⊆ S_bulk ∪ ⋃ j ∈ Finset.range L, Shell j := by
       intro p hp
       by_cases hle : ‖ι (p.1 : K)‖ ≤ C₀ * B ^ ((2 : ℝ) / 3)
-      · left; exact ⟨hp.1, hp.2, hle⟩
+      · left; exact ⟨hp.1, hp.2.1, hle⟩
       · right; push Not at hle
-        have hhall_p := hhall B hB p.1 p.2 hp.1 hp.2
+        have hhall_p : ‖ι (p.1 : K)‖ ≤ C₁ * B ^ ((12 : ℝ) / 5) := hp.2.2
         have hbase_pos : 0 < C₀ * B ^ ((2 : ℝ) / 3) := by positivity
         have hratio_gt1 : 1 < ‖ι (p.1 : K)‖ / (C₀ * B ^ ((2 : ℝ) / 3)) := (one_lt_div hbase_pos).mpr hle
         set j := Nat.floor (Real.log (‖ι (p.1 : K)‖ / (C₀ * B ^ ((2 : ℝ) / 3))) / Real.log 2)
@@ -2667,19 +2679,19 @@ theorem thue_conj_degree_three {K : Type} [Field K] [NumberField K]
         have harg_nn : 0 ≤ Real.log (‖ι (p.1 : K)‖ / (C₀ * B ^ ((2 : ℝ) / 3))) / Real.log 2 :=
           div_nonneg (Real.log_nonneg (le_of_lt hratio_gt1)) (le_of_lt hlog2_pos)
         have hj_lt_L : j < L := by
-          have hrat_le : ‖ι (p.1 : K)‖ / (C₀ * B ^ ((2 : ℝ) / 3)) ≤ C₁ * B ^ ((11 : ℝ) / 5) := by
+          have hrat_le : ‖ι (p.1 : K)‖ / (C₀ * B ^ ((2 : ℝ) / 3)) ≤ C₁ * B ^ ((12 : ℝ) / 5) := by
             have hbase_ge1 : 1 ≤ C₀ * B ^ ((2 : ℝ) / 3) :=
               one_le_mul_of_one_le_of_one_le hC0_ge1 (Real.one_le_rpow hB (by norm_num))
             exact (div_le_self (norm_nonneg _) hbase_ge1).trans hhall_p
           have hlog_le : Real.log (‖ι (p.1 : K)‖ / (C₀ * B ^ ((2 : ℝ) / 3))) / Real.log 2 ≤
-              Real.log (C₁ * B ^ ((11 : ℝ) / 5)) / Real.log 2 :=
+              Real.log (C₁ * B ^ ((12 : ℝ) / 5)) / Real.log 2 :=
             div_le_div_of_nonneg_right (Real.log_le_log (by positivity) hrat_le) (le_of_lt hlog2_pos)
-          have h1 : (j : ℝ) ≤ Real.log (C₁ * B ^ ((11 : ℝ) / 5)) / Real.log 2 :=
+          have h1 : (j : ℝ) ≤ Real.log (C₁ * B ^ ((12 : ℝ) / 5)) / Real.log 2 :=
             (Nat.floor_le harg_nn).trans hlog_le
-          have h2 : j ≤ Nat.ceil (Real.log (C₁ * B ^ ((11 : ℝ) / 5)) / Real.log 2) :=
+          have h2 : j ≤ Nat.ceil (Real.log (C₁ * B ^ ((12 : ℝ) / 5)) / Real.log 2) :=
             Nat.le_ceil _ |> fun h => by exact_mod_cast (h1.trans h)
           omega
-        refine Set.mem_iUnion₂.mpr ⟨j, Finset.mem_range.mpr hj_lt_L, hp.1, hp.2, ?_, ?_⟩
+        refine Set.mem_iUnion₂.mpr ⟨j, Finset.mem_range.mpr hj_lt_L, hp.1, hp.2.1, hp.2.2, ?_, ?_⟩
         · have hj_le : (j : ℝ) * Real.log 2 ≤ Real.log (‖ι (p.1 : K)‖ / (C₀ * B ^ ((2 : ℝ) / 3))) :=
             (le_div_iff₀ hlog2_pos).mp (Nat.floor_le harg_nn)
           have h2j : (2 : ℝ) ^ j ≤ ‖ι (p.1 : K)‖ / (C₀ * B ^ ((2 : ℝ) / 3)) := by
@@ -2703,19 +2715,26 @@ theorem thue_conj_degree_three {K : Type} [Field K] [NumberField K]
     have hP_fin : PSet.Finite :=
       (hbk.1.union ((Finset.range L).finite_toSet.biUnion hShell_fin)).subset hP_sub
     refine ⟨hP_fin, ?_⟩
-    -- Notice any nonempty `Shell j` has `Z_j ≤ C₁ * B^(11/5)`!
+    -- Notice any nonempty `Shell j` has `Z_j ≤ C₁ * B^(12/5)`!
     have hShell_bd : ∀ j ∈ Finset.range L,
         ((Shell j).ncard : ℝ) ≤
-          C_cusp * (C₁ * B ^ ((11 : ℝ) / 5)) ^ (0.005 * (d : ℝ)) *
-            (B ^ ((2 : ℝ) * (d : ℝ) / 3) + B ^ ((d : ℝ) / 6) * (C₁ * B ^ ((11 : ℝ) / 5)) ^ ((d : ℝ) / 4)) := by
+          C_cusp * (C₁ * B ^ ((12 : ℝ) / 5)) ^ (0.005 * (d : ℝ)) *
+            (B ^ ((2 : ℝ) * (d : ℝ) / 3) + B ^ ((d : ℝ) / 6) * (C₁ * B ^ ((12 : ℝ) / 5)) ^ ((d : ℝ) / 4)) := by
       intro j _
       let Z := (2 : ℝ) ^ j * (C₀ * B ^ ((2 : ℝ) / 3))
       by_cases hne : (Shell j).Nonempty
       · rcases hne with ⟨p₀, hp₀⟩
-        have hZ_le : Z ≤ C₁ * B ^ ((11 : ℝ) / 5) := hp₀.2.2.1.trans (hhall B hB p₀.1 p₀.2 hp₀.1 hp₀.2.1)
+        have hZ_le : Z ≤ C₁ * B ^ ((12 : ℝ) / 5) := hp₀.2.2.2.1.trans hp₀.2.2.1
         have hZ_ge : C₀ * B ^ ((2 : ℝ) / 3) ≤ Z :=
           le_mul_of_one_le_left (by positivity) (one_le_pow₀ (by norm_num))
-        have hce := (hcusp_e B Z hB hZ_ge).2
+        have hce_pair := hcusp_e B Z hB hZ_ge
+        have hsh_sub : Shell j ⊆
+            {p | p.1 ^ 3 - p.2 ^ 2 ≠ 0 ∧ ‖ι ((p.1 ^ 3 - p.2 ^ 2 : 𝓞 K) : K)‖ ≤ B ∧
+              Z ≤ ‖ι (p.1 : K)‖ ∧ ‖ι (p.1 : K)‖ < 2 * Z} :=
+          fun p hp => ⟨hp.1, hp.2.1, hp.2.2.2.1, hp.2.2.2.2⟩
+        have hce : ((Shell j).ncard : ℝ) ≤
+            C_cusp * Z ^ (0.005 * (d : ℝ)) * (B ^ ((2 : ℝ) * (d : ℝ) / 3) + B ^ ((d : ℝ) / 6) * Z ^ ((d : ℝ) / 4)) :=
+          (Nat.cast_le.mpr (Set.ncard_le_ncard hsh_sub hce_pair.1)).trans hce_pair.2
         have hZ_pos : 0 < Z := by positivity
         refine hce.trans ?_
         refine mul_le_mul (mul_le_mul_of_nonneg_left
@@ -2725,50 +2744,41 @@ theorem thue_conj_degree_three {K : Type} [Field K] [NumberField K]
             (by positivity : (0 : ℝ) ≤ B ^ ((d : ℝ) / 6))))
           (by positivity) (by positivity)
       · rw [Set.not_nonempty_iff_eq_empty.mp hne, Set.ncard_empty, Nat.cast_zero]; positivity
-    -- Bound `(L : ℝ) ≤ (1 + 1/(0.005 d)) * (C₁^(0.005 d) / log 2 + 1) * 4 * B^(0.005 d * 11/5)`?
-    -- Even simpler: `L ≤ log(C₁ B^(11/5)) / log 2 + 2 ≤ (1/log 2 + 2) * (1 + log(C₁ B^(11/5)))`
-    have hL_bd : (L : ℝ) * (C₁ * B ^ ((11 : ℝ) / 5)) ^ (0.005 * (d : ℝ)) ≤
+    have hL_bd : (L : ℝ) * (C₁ * B ^ ((12 : ℝ) / 5)) ^ (0.005 * (d : ℝ)) ≤
         C_log * B ^ (0.03 * (d : ℝ)) := by
-      have hCB_ge1 : 1 ≤ C₁ * B ^ ((11 : ℝ) / 5) :=
+      have hCB_ge1 : 1 ≤ C₁ * B ^ ((12 : ℝ) / 5) :=
         one_le_mul_of_one_le_of_one_le hC1_ge1 (Real.one_le_rpow hB (by norm_num))
       have hlog2_pos : 0 < Real.log 2 := Real.log_pos (by norm_num)
-      have hlog2_ge : (1 : ℝ) / 2 ≤ Real.log 2 := by
-        have h2 : Real.exp ((1 : ℝ) / 2) ≤ 2 := by
-          have := Real.exp_one_lt_d9
-          have hsq : (Real.exp ((1 : ℝ) / 2)) ^ 2 ≤ 2 ^ 2 := by
-            rw [← Real.exp_nat_mul]; norm_num; linarith
-          exact le_of_sq_le_sq hsq (by norm_num)
-        exact (Real.le_log_iff_exp_le (by norm_num)).mpr h2
-      have hL_le : (L : ℝ) ≤ (1 / Real.log 2 + 2) * (1 + Real.log (C₁ * B ^ ((11 : ℝ) / 5))) := by
-        have hceil : (Nat.ceil (Real.log (C₁ * B ^ ((11 : ℝ) / 5)) / Real.log 2) : ℝ) ≤
-            Real.log (C₁ * B ^ ((11 : ℝ) / 5)) / Real.log 2 + 1 :=
+      have hL_le : (L : ℝ) ≤ (1 / Real.log 2 + 2) * (1 + Real.log (C₁ * B ^ ((12 : ℝ) / 5))) := by
+        have hceil : (Nat.ceil (Real.log (C₁ * B ^ ((12 : ℝ) / 5)) / Real.log 2) : ℝ) ≤
+            Real.log (C₁ * B ^ ((12 : ℝ) / 5)) / Real.log 2 + 1 :=
           (Nat.ceil_lt_add_one (div_nonneg (Real.log_nonneg hCB_ge1) (le_of_lt hlog2_pos))).le
-        have hL_cast : (L : ℝ) = (Nat.ceil (Real.log (C₁ * B ^ ((11 : ℝ) / 5)) / Real.log 2) : ℝ) + 1 := by
+        have hL_cast : (L : ℝ) = (Nat.ceil (Real.log (C₁ * B ^ ((12 : ℝ) / 5)) / Real.log 2) : ℝ) + 1 := by
           dsimp only [L]; push_cast; ring
-        have hlog_nn : 0 ≤ Real.log (C₁ * B ^ ((11 : ℝ) / 5)) := Real.log_nonneg hCB_ge1
+        have hlog_nn : 0 ≤ Real.log (C₁ * B ^ ((12 : ℝ) / 5)) := Real.log_nonneg hCB_ge1
         have hinv_pos : 0 ≤ 1 / Real.log 2 := by positivity
         rw [div_eq_mul_inv, ← one_div] at hceil
         rw [hL_cast, div_eq_mul_inv, ← one_div]
         nlinarith
       have hlog_rpow := one_add_log_le_rpow hCB_ge1 (show 0 < 0.005 * (d : ℝ) by positivity)
-      have hCB_pow : (C₁ * B ^ ((11 : ℝ) / 5)) ^ (0.005 * (d : ℝ)) * (C₁ * B ^ ((11 : ℝ) / 5)) ^ (0.005 * (d : ℝ)) =
-          C₁ ^ (0.01 * (d : ℝ)) * B ^ (0.022 * (d : ℝ)) := by
+      have hCB_pow : (C₁ * B ^ ((12 : ℝ) / 5)) ^ (0.005 * (d : ℝ)) * (C₁ * B ^ ((12 : ℝ) / 5)) ^ (0.005 * (d : ℝ)) =
+          C₁ ^ (0.01 * (d : ℝ)) * B ^ (0.024 * (d : ℝ)) := by
         rw [← Real.rpow_add (by positivity), show 0.005 * (d : ℝ) + 0.005 * (d : ℝ) = 0.01 * (d : ℝ) by ring,
           Real.mul_rpow (by positivity) (by positivity), ← Real.rpow_mul (le_of_lt hB_pos)]
         congr 2; ring
-      have hB_exp : B ^ (0.022 * (d : ℝ)) ≤ B ^ (0.03 * (d : ℝ)) :=
+      have hB_exp : B ^ (0.024 * (d : ℝ)) ≤ B ^ (0.03 * (d : ℝ)) :=
         Real.rpow_le_rpow_of_exponent_le hB (by linarith)
       calc
-        (L : ℝ) * (C₁ * B ^ ((11 : ℝ) / 5)) ^ (0.005 * (d : ℝ))
-            ≤ ((1 / Real.log 2 + 2) * (1 + Real.log (C₁ * B ^ ((11 : ℝ) / 5)))) *
-              (C₁ * B ^ ((11 : ℝ) / 5)) ^ (0.005 * (d : ℝ)) :=
+        (L : ℝ) * (C₁ * B ^ ((12 : ℝ) / 5)) ^ (0.005 * (d : ℝ))
+            ≤ ((1 / Real.log 2 + 2) * (1 + Real.log (C₁ * B ^ ((12 : ℝ) / 5)))) *
+              (C₁ * B ^ ((12 : ℝ) / 5)) ^ (0.005 * (d : ℝ)) :=
           mul_le_mul_of_nonneg_right hL_le (by positivity)
-        _ ≤ ((1 / Real.log 2 + 2) * ((1 + 1 / (0.005 * (d : ℝ))) * (C₁ * B ^ ((11 : ℝ) / 5)) ^ (0.005 * (d : ℝ)))) *
-              (C₁ * B ^ ((11 : ℝ) / 5)) ^ (0.005 * (d : ℝ)) :=
+        _ ≤ ((1 / Real.log 2 + 2) * ((1 + 1 / (0.005 * (d : ℝ))) * (C₁ * B ^ ((12 : ℝ) / 5)) ^ (0.005 * (d : ℝ)))) *
+              (C₁ * B ^ ((12 : ℝ) / 5)) ^ (0.005 * (d : ℝ)) :=
           mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left hlog_rpow (by positivity)) (by positivity)
         _ = (1 / Real.log 2 + 2) * (1 + 1 / (0.005 * (d : ℝ))) *
-              ((C₁ * B ^ ((11 : ℝ) / 5)) ^ (0.005 * (d : ℝ)) * (C₁ * B ^ ((11 : ℝ) / 5)) ^ (0.005 * (d : ℝ))) := by ring
-        _ = C_log * B ^ (0.022 * (d : ℝ)) := by rw [hCB_pow]; dsimp only [C_log]; ring
+              ((C₁ * B ^ ((12 : ℝ) / 5)) ^ (0.005 * (d : ℝ)) * (C₁ * B ^ ((12 : ℝ) / 5)) ^ (0.005 * (d : ℝ))) := by ring
+        _ = C_log * B ^ (0.024 * (d : ℝ)) := by rw [hCB_pow]; dsimp only [C_log]; ring
         _ ≤ C_log * B ^ (0.03 * (d : ℝ)) := mul_le_mul_of_nonneg_left hB_exp (by positivity)
     -- Combine `S_bulk` and `⋃ j ∈ Finset.range L, Shell j`!
     have hP_card_le : (PSet.ncard : ℝ) ≤ (S_bulk.ncard : ℝ) + ∑ j ∈ Finset.range L, ((Shell j).ncard : ℝ) := by
@@ -2794,36 +2804,34 @@ theorem thue_conj_degree_three {K : Type} [Field K] [NumberField K]
       exact_mod_cast (h1.trans (h2.trans (Nat.add_le_add_left h3 _)))
     have hsum_shells : ∑ j ∈ Finset.range L, ((Shell j).ncard : ℝ) ≤
         C_cusp * C_log * (1 + C₁ ^ ((d : ℝ) / 4)) * B ^ ((5 : ℝ) * (d : ℝ) / 6) := by
-      have hterm_le : B ^ ((2 : ℝ) * (d : ℝ) / 3) + B ^ ((d : ℝ) / 6) * (C₁ * B ^ ((11 : ℝ) / 5)) ^ ((d : ℝ) / 4) ≤
-          (1 + C₁ ^ ((d : ℝ) / 4)) * B ^ ((11 : ℝ) * (d : ℝ) / 15) := by
+      have hterm_le : B ^ ((2 : ℝ) * (d : ℝ) / 3) + B ^ ((d : ℝ) / 6) * (C₁ * B ^ ((12 : ℝ) / 5)) ^ ((d : ℝ) / 4) ≤
+          (1 + C₁ ^ ((d : ℝ) / 4)) * B ^ ((23 : ℝ) * (d : ℝ) / 30) := by
         rw [Real.mul_rpow (by positivity) (by positivity), ← Real.rpow_mul (le_of_lt hB_pos)]
-        have hexp1 : B ^ ((2 : ℝ) * (d : ℝ) / 3) ≤ B ^ ((11 : ℝ) * (d : ℝ) / 15) :=
+        have hexp1 : B ^ ((2 : ℝ) * (d : ℝ) / 3) ≤ B ^ ((23 : ℝ) * (d : ℝ) / 30) :=
           Real.rpow_le_rpow_of_exponent_le hB (by linarith)
-        have hexp2 : B ^ ((d : ℝ) / 6) * B ^ ((11 : ℝ) / 5 * ((d : ℝ) / 4)) = B ^ ((43 : ℝ) * (d : ℝ) / 60) := by
+        have hexp2 : B ^ ((d : ℝ) / 6) * B ^ ((12 : ℝ) / 5 * ((d : ℝ) / 4)) = B ^ ((23 : ℝ) * (d : ℝ) / 30) := by
           rw [← Real.rpow_add hB_pos]; congr 1; ring
-        have hexp3 : B ^ ((43 : ℝ) * (d : ℝ) / 60) ≤ B ^ ((11 : ℝ) * (d : ℝ) / 15) :=
-          Real.rpow_le_rpow_of_exponent_le hB (by linarith)
         calc
-          B ^ ((2 : ℝ) * (d : ℝ) / 3) + B ^ ((d : ℝ) / 6) * (C₁ ^ ((d : ℝ) / 4) * B ^ ((11 : ℝ) / 5 * ((d : ℝ) / 4)))
-              = B ^ ((2 : ℝ) * (d : ℝ) / 3) + C₁ ^ ((d : ℝ) / 4) * B ^ ((43 : ℝ) * (d : ℝ) / 60) := by
+          B ^ ((2 : ℝ) * (d : ℝ) / 3) + B ^ ((d : ℝ) / 6) * (C₁ ^ ((d : ℝ) / 4) * B ^ ((12 : ℝ) / 5 * ((d : ℝ) / 4)))
+              = B ^ ((2 : ℝ) * (d : ℝ) / 3) + C₁ ^ ((d : ℝ) / 4) * B ^ ((23 : ℝ) * (d : ℝ) / 30) := by
             rw [← hexp2]; ring
-          _ ≤ B ^ ((11 : ℝ) * (d : ℝ) / 15) + C₁ ^ ((d : ℝ) / 4) * B ^ ((11 : ℝ) * (d : ℝ) / 15) :=
-            add_le_add hexp1 (mul_le_mul_of_nonneg_left hexp3 (by positivity))
-          _ = (1 + C₁ ^ ((d : ℝ) / 4)) * B ^ ((11 : ℝ) * (d : ℝ) / 15) := by ring
-      have hB_exp_tot : B ^ (0.03 * (d : ℝ)) * B ^ ((11 : ℝ) * (d : ℝ) / 15) ≤ B ^ ((5 : ℝ) * (d : ℝ) / 6) := by
+          _ ≤ B ^ ((23 : ℝ) * (d : ℝ) / 30) + C₁ ^ ((d : ℝ) / 4) * B ^ ((23 : ℝ) * (d : ℝ) / 30) :=
+            add_le_add hexp1 le_rfl
+          _ = (1 + C₁ ^ ((d : ℝ) / 4)) * B ^ ((23 : ℝ) * (d : ℝ) / 30) := by ring
+      have hB_exp_tot : B ^ (0.03 * (d : ℝ)) * B ^ ((23 : ℝ) * (d : ℝ) / 30) ≤ B ^ ((5 : ℝ) * (d : ℝ) / 6) := by
         rw [← Real.rpow_add hB_pos]
         exact Real.rpow_le_rpow_of_exponent_le hB (by linarith)
       calc
         ∑ j ∈ Finset.range L, ((Shell j).ncard : ℝ)
-            ≤ ∑ _j ∈ Finset.range L, (C_cusp * (C₁ * B ^ ((11 : ℝ) / 5)) ^ (0.005 * (d : ℝ)) *
-                (B ^ ((2 : ℝ) * (d : ℝ) / 3) + B ^ ((d : ℝ) / 6) * (C₁ * B ^ ((11 : ℝ) / 5)) ^ ((d : ℝ) / 4))) :=
+            ≤ ∑ _j ∈ Finset.range L, (C_cusp * (C₁ * B ^ ((12 : ℝ) / 5)) ^ (0.005 * (d : ℝ)) *
+                (B ^ ((2 : ℝ) * (d : ℝ) / 3) + B ^ ((d : ℝ) / 6) * (C₁ * B ^ ((12 : ℝ) / 5)) ^ ((d : ℝ) / 4))) :=
           Finset.sum_le_sum hShell_bd
-        _ = C_cusp * ((L : ℝ) * (C₁ * B ^ ((11 : ℝ) / 5)) ^ (0.005 * (d : ℝ))) *
-              (B ^ ((2 : ℝ) * (d : ℝ) / 3) + B ^ ((d : ℝ) / 6) * (C₁ * B ^ ((11 : ℝ) / 5)) ^ ((d : ℝ) / 4)) := by
+        _ = C_cusp * ((L : ℝ) * (C₁ * B ^ ((12 : ℝ) / 5)) ^ (0.005 * (d : ℝ))) *
+              (B ^ ((2 : ℝ) * (d : ℝ) / 3) + B ^ ((d : ℝ) / 6) * (C₁ * B ^ ((12 : ℝ) / 5)) ^ ((d : ℝ) / 4)) := by
           rw [Finset.sum_const, Finset.card_range, nsmul_eq_mul]; ring
-        _ ≤ C_cusp * (C_log * B ^ (0.03 * (d : ℝ))) * ((1 + C₁ ^ ((d : ℝ) / 4)) * B ^ ((11 : ℝ) * (d : ℝ) / 15)) :=
+        _ ≤ C_cusp * (C_log * B ^ (0.03 * (d : ℝ))) * ((1 + C₁ ^ ((d : ℝ) / 4)) * B ^ ((23 : ℝ) * (d : ℝ) / 30)) :=
           mul_le_mul (mul_le_mul_of_nonneg_left hL_bd (le_of_lt hCcusp_pos)) hterm_le (by positivity) (by positivity)
-        _ = C_cusp * C_log * (1 + C₁ ^ ((d : ℝ) / 4)) * (B ^ (0.03 * (d : ℝ)) * B ^ ((11 : ℝ) * (d : ℝ) / 15)) := by ring
+        _ = C_cusp * C_log * (1 + C₁ ^ ((d : ℝ) / 4)) * (B ^ (0.03 * (d : ℝ)) * B ^ ((23 : ℝ) * (d : ℝ) / 30)) := by ring
         _ ≤ C_cusp * C_log * (1 + C₁ ^ ((d : ℝ) / 4)) * B ^ ((5 : ℝ) * (d : ℝ) / 6) :=
           mul_le_mul_of_nonneg_left hB_exp_tot (by positivity)
     calc
@@ -2876,7 +2884,8 @@ theorem thue_conj_degree_three {K : Type} [Field K] [NumberField K]
       fun a => (4 * cubicHess a.1 (xof a) (yof a), 4 * cubicJac a.1 (xof a) (yof a))
     let PImg := GSFin.attach.image toPair
     have hPImg_sub : (PImg : Set (𝓞 K × 𝓞 K)) ⊆
-        {p | p.1 ^ 3 - p.2 ^ 2 ≠ 0 ∧ ‖ι ((p.1 ^ 3 - p.2 ^ 2 : 𝓞 K) : K)‖ ≤ B} := by
+        {p | p.1 ^ 3 - p.2 ^ 2 ≠ 0 ∧ ‖ι ((p.1 ^ 3 - p.2 ^ 2 : 𝓞 K) : K)‖ ≤ B ∧
+          ‖ι (p.1 : K)‖ ≤ C₁ * B ^ ((12 : ℝ) / 5)} := by
       intro p hp
       rcases Finset.mem_image.mp (Finset.mem_coe.mp hp) with ⟨a, _, rfl⟩
       have ha_good := (hGood_fin.mem_toFinset.mp a.2).1
@@ -2891,19 +2900,33 @@ theorem thue_conj_degree_three {K : Type} [Field K] [NumberField K]
         simp only [map_zero, norm_zero] at hge
         have hpos : 0 < δ * X ^ 4 := by positivity
         linarith
-      refine ⟨?_, ?_⟩
-      · rw [hdiff_eq]
-        exact mul_ne_zero (mul_ne_zero (by norm_num) hdisc_ne) (pow_ne_zero 2 hh)
-      · rw [hdiff_eq]
+      have hdisc_le := norm_cubicDisc_le ι (le_of_lt hX_pos) ha_good.1
+      have hdiff_le_B : ‖ι (((4 * cubicHess a.1 (xof a) (yof a)) ^ 3 -
+          (4 * cubicJac a.1 (xof a) (yof a)) ^ 2 : 𝓞 K) : K)‖ ≤ B := by
+        rw [hdiff_eq]
         simp only [map_mul, map_ofNat, map_pow, norm_mul, Complex.norm_ofNat, norm_pow]
-        have hdisc_le := norm_cubicDisc_le ι (le_of_lt hX_pos) ha_good.1
         calc
           432 * ‖ι ((cubicDisc a.1 : 𝓞 K) : K)‖ * ‖ι (h : K)‖ ^ 2
               ≤ 432 * (54 * X ^ 4) * ‖ι (h : K)‖ ^ 2 :=
             mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left hdisc_le (by norm_num)) (sq_nonneg _)
           _ = B := by dsimp only [B, C_B]; ring
+      have hdisc_le_B : ‖ι ((cubicDisc a.1 : 𝓞 K) : K)‖ ≤ B := by
+        have h1 : 1 ≤ 432 * ‖ι (h : K)‖ ^ 2 := by nlinarith [one_le_pow₀ hh_ge1 (n := 2)]
+        calc ‖ι ((cubicDisc a.1 : 𝓞 K) : K)‖
+            ≤ 432 * ‖ι ((cubicDisc a.1 : 𝓞 K) : K)‖ * ‖ι (h : K)‖ ^ 2 := by
+              nlinarith [norm_nonneg (ι ((cubicDisc a.1 : 𝓞 K) : K))]
+          _ ≤ 432 * (54 * X ^ 4) * ‖ι (h : K)‖ ^ 2 :=
+              mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left hdisc_le (by norm_num)) (sq_nonneg _)
+          _ = B := by dsimp only [B, C_B]; ring
+      refine ⟨?_, hdiff_le_B, ?_⟩
+      · rw [hdiff_eq]
+        exact mul_ne_zero (mul_ne_zero (by norm_num) hdisc_ne) (pow_ne_zero 2 hh)
+      · exact (hhess a.1 hdisc_ne (xof a) (yof a) (hxy a)).trans
+          (mul_le_mul_of_nonneg_left (Real.rpow_le_rpow (norm_nonneg _) hdisc_le_B (by norm_num)) (by positivity))
     have hPImg_card : (PImg.card : ℝ) ≤ C_pairs * B ^ ((5 : ℝ) * (d : ℝ) / 6) := by
-      have hnc : PImg.card ≤ ({p : 𝓞 K × 𝓞 K | p.1 ^ 3 - p.2 ^ 2 ≠ 0 ∧ ‖ι ((p.1 ^ 3 - p.2 ^ 2 : 𝓞 K) : K)‖ ≤ B}).ncard := by
+      have hnc : PImg.card ≤ ({p : 𝓞 K × 𝓞 K | p.1 ^ 3 - p.2 ^ 2 ≠ 0 ∧
+          ‖ι ((p.1 ^ 3 - p.2 ^ 2 : 𝓞 K) : K)‖ ≤ B ∧
+          ‖ι (p.1 : K)‖ ≤ C₁ * B ^ ((12 : ℝ) / 5)}).ncard := by
         rw [← Set.ncard_coe_finset]; exact Set.ncard_le_ncard hPImg_sub hpB.1
       exact (Nat.cast_le.mpr hnc).trans hpB.2
     have hfib_le : ∀ p ∈ PImg, (GSFin.attach.filter (fun a => toPair a = p)).card ≤ M_fib := by

@@ -3,8 +3,23 @@ module
 public import Defs
 public import RingHelpers
 public import SmallSolutions
+public import CubicAlgebra
 public import ProjLineHeight
 public import Alpoge.SharpMordellConjecture
+
+/-! # UniversalHeight: Blaschke–Landau Inequality (Lemma 1.1) and Universal Height / Cubic-Hessian Caps (Theorem 1.3)
+
+Implements Section 1 (Blaschke–Landau height inequality and universal height / cubic-Hessian caps)
+using a single external theorem:
+`Alpoge.SharpMordellConjecture.statement` (`LineHeightWith`), accessed through `ProjLineHeight.line_diffHeight_bound`.
+
+## Main Results
+- `landau_inequality`: Algebraic Blaschke–Landau height inequality (Lemma 1.1).
+- `high_degree_height_bound`: Universal height cap for Thue solutions in degree `n ≥ 4` (Theorem 1.3(1)).
+- `cubic_hessian_cap`: Uniform cubic-Hessian cap `|4 H_F(x₀, y₀)| ≤ C₃ |disc(F)|^{12/5}` (Theorem 1.3(2)),
+  completely eliminating any separate `abc`-inequality assumption for degree `n = 3`.
+- `thue_conj_degree_ge_four`: Proof of Conjecture 1.1 (`N_h(X) / #ℱ_n(X) → 0`) for all degrees `n ≥ 4`,
+  combining `high_degree_height_bound` with the zero-ideal Proposition 3.1 (`SmallSolutions.small_solutions_bound`). -/
 
 @[expose] public section
 
@@ -425,8 +440,14 @@ lemma formToPolyO_coeff {K : Type} [Field K] [NumberField K] {n : ℕ}
     (F : Fin (n + 1) → 𝓞 K) (k : ℕ) :
     (formToPolyO F).coeff k = if hk : k ≤ n then F ⟨n - k, by omega⟩ else 0 := by
   dsimp only [formToPolyO]
-  rw [Polynomial.finset_sum_coeff]
-  simp_rw [Polynomial.coeff_C_mul_X_pow]
+  change Polynomial.lcoeff (𝓞 K) k (∑ i : Fin (n + 1), Polynomial.C (F i) * Polynomial.X ^ (n - i.1)) = _
+  rw [map_sum]
+  have hterm : ∀ i : Fin (n + 1),
+      Polynomial.lcoeff (𝓞 K) k (Polynomial.C (F i) * Polynomial.X ^ (n - i.1)) =
+        if k = n - i.1 then F i else 0 := fun i => by
+    change (Polynomial.C (F i) * Polynomial.X ^ (n - i.1)).coeff k = _
+    rw [Polynomial.coeff_C_mul_X_pow]
+  simp_rw [hterm]
   split_ifs with hk
   · rw [Finset.sum_eq_single ⟨n - k, by omega⟩]
     · simp [Nat.sub_sub_self hk]
@@ -560,9 +581,16 @@ lemma discr_eq_prod_sub {E : Type*} [Field E] {n : ℕ} (hn : 1 ≤ n)
     intro i
     dsimp only [P]
     rw [Polynomial.derivative_C_mul, Polynomial.eval_mul, Polynomial.eval_C, Polynomial.derivative_prod_finset]
-    rw [Polynomial.eval_finset_sum, Finset.sum_eq_single i]
-    · simp [Polynomial.eval_prod]
+    change a * Polynomial.evalRingHom (α i) (∑ j : Fin n,
+        (∏ k ∈ Finset.univ.erase j, (Polynomial.X - Polynomial.C (α k))) *
+          Polynomial.derivative (Polynomial.X - Polynomial.C (α j))) = _
+    rw [map_sum, Finset.sum_eq_single i]
+    · change a * ((∏ k ∈ Finset.univ.erase i, (Polynomial.X - Polynomial.C (α k))) *
+          Polynomial.derivative (Polynomial.X - Polynomial.C (α i))).eval (α i) = _
+      simp [Polynomial.eval_prod]
     · intro j _ hji
+      change ((∏ k ∈ Finset.univ.erase j, (Polynomial.X - Polynomial.C (α k))) *
+          Polynomial.derivative (Polynomial.X - Polynomial.C (α j))).eval (α i) = 0
       rw [Polynomial.eval_mul, Polynomial.eval_prod]
       have hi_mem : i ∈ Finset.univ.erase j := Finset.mem_erase.mpr ⟨hji.symm, Finset.mem_univ i⟩
       have h0 : ∏ k ∈ Finset.univ.erase j, (Polynomial.X - Polynomial.C (α k)).eval (α i) = 0 :=
@@ -1728,11 +1756,563 @@ theorem high_degree_height_bound {K : Type} [Field K] [NumberField K]
   have hY_le_final : Y ≤ 2 * Real.exp (|K_const| / ((n : ℝ) - 2)) * X ^ (3 : ℕ) := by linarith only [hY2_le]
   exact hY_le_final.trans (mul_le_mul_of_nonneg_right (le_max_right _ _) (by positivity))
 
-/-! ### Section 5: Main Theorem for Degree `n ≥ 4` (`thue_conj_degree_ge_four`) -/
+/-! ### Section 5: Cubic-Hessian Cap via `LineHeightWith` (Theorem 1.3(2)) -/
+
+/-- Good étale reduction outside `S` for a monic cubic `f = X^3 + c₁ X^2 + c₂ X + c₃`
+whose coefficients have denominators dividing powers of `h` and whose discriminant equals
+`cubicDisc F / h^4`. -/
+private lemma cubic_good_reduction {K : Type} [Field K] [NumberField K]
+    (h discF : 𝓞 K) (b₁ b₂ b₃ : 𝓞 K)
+    (f : K[X])
+    (hf_eq : f = Polynomial.X ^ 3 +
+      Polynomial.C ((b₁ : K) / (h : K) ^ 2) * Polynomial.X ^ 2 +
+      Polynomial.C ((b₂ : K) / (h : K) ^ 3) * Polynomial.X +
+      Polynomial.C ((b₃ : K) / (h : K) ^ 4))
+    (hf_monic : f.Monic) (hf_deg : f.natDegree = 3)
+    (hf_discr : f.discr = (discF : K) * (h : K)⁻¹ ^ (4 : ℕ))
+    (S : Finset (IsDedekindDomain.HeightOneSpectrum (𝓞 K)))
+    (hS_not_dvd : ∀ l ∉ S, ¬ l.asIdeal ∣ Ideal.span ({h * discF} : Set (𝓞 K))) :
+    ∀ l ∉ S, ∃ (t : K) (g : (l.valuation K).valuationSubring[X]),
+      g.Monic ∧ IsCoprime g g.derivative ∧
+      g.map (l.valuation K).valuationSubring.subtype = f.comp (Polynomial.X - Polynomial.C t) := by
+  intro l hl
+  let O := (l.valuation K).valuationSubring
+  have hnot_dvd : ¬ l.asIdeal ∣ Ideal.span ({h * discF} : Set (𝓞 K)) := hS_not_dvd l hl
+  have hnot_h : ¬ l.asIdeal ∣ Ideal.span ({h} : Set (𝓞 K)) := fun hd =>
+    hnot_dvd (hd.trans (Ideal.dvd_iff_le.mpr (Ideal.span_singleton_le_span_singleton.mpr (dvd_mul_right h _))))
+  have hnot_d : ¬ l.asIdeal ∣ Ideal.span ({discF} : Set (𝓞 K)) := fun hd =>
+    hnot_dvd (hd.trans (Ideal.dvd_iff_le.mpr (Ideal.span_singleton_le_span_singleton.mpr (dvd_mul_left _ h))))
+  have hval_h : l.valuation K (h : K) = 1 := by
+    rw [IsDedekindDomain.HeightOneSpectrum.valuation_of_algebraMap]
+    have hnot_lt : ¬ l.intValuation h < 1 := mt (l.intValuation_lt_one_iff_dvd h).mp hnot_h
+    exact le_antisymm (l.intValuation_le_one h) (not_lt.mp hnot_lt)
+  have hval_d : l.valuation K (discF : K) = 1 := by
+    rw [IsDedekindDomain.HeightOneSpectrum.valuation_of_algebraMap]
+    have hnot_lt : ¬ l.intValuation discF < 1 := mt (l.intValuation_lt_one_iff_dvd discF).mp hnot_d
+    exact le_antisymm (l.intValuation_le_one discF) (not_lt.mp hnot_lt)
+  have hmem_O : ∀ a : 𝓞 K, (a : K) ∈ O := fun a => l.valuation_le_one a
+  have hh_inv_O : (h : K)⁻¹ ∈ O := by
+    change l.valuation K (h : K)⁻¹ ≤ 1
+    rw [map_inv₀, hval_h, inv_one]
+  have hc1_O : (b₁ : K) / (h : K) ^ 2 ∈ O := by
+    rw [div_eq_mul_inv, ← inv_pow]; exact mul_mem (hmem_O b₁) (pow_mem hh_inv_O 2)
+  have hc2_O : (b₂ : K) / (h : K) ^ 3 ∈ O := by
+    rw [div_eq_mul_inv, ← inv_pow]; exact mul_mem (hmem_O b₂) (pow_mem hh_inv_O 3)
+  have hc3_O : (b₃ : K) / (h : K) ^ 4 ∈ O := by
+    rw [div_eq_mul_inv, ← inv_pow]; exact mul_mem (hmem_O b₃) (pow_mem hh_inv_O 4)
+  let g : O[X] := Polynomial.X ^ 3 +
+    Polynomial.C ⟨(b₁ : K) / (h : K) ^ 2, hc1_O⟩ * Polynomial.X ^ 2 +
+    Polynomial.C ⟨(b₂ : K) / (h : K) ^ 3, hc2_O⟩ * Polynomial.X +
+    Polynomial.C ⟨(b₃ : K) / (h : K) ^ 4, hc3_O⟩
+  have hg_map : g.map O.subtype = f := by
+    rw [hf_eq]
+    dsimp only [g]
+    simp [Polynomial.map_add, Polynomial.map_mul, Polynomial.map_pow, Polynomial.map_C, Polynomial.map_X]
+  have hg_monic : g.Monic := by
+    rw [Polynomial.Monic]
+    apply Subtype.val_injective
+    change O.subtype g.leadingCoeff = O.subtype 1
+    rw [← Polynomial.leadingCoeff_map_of_injective Subtype.val_injective, hg_map, hf_monic.leadingCoeff, map_one]
+  have hg_deg : g.natDegree = 3 := by
+    rw [← Polynomial.natDegree_map_eq_of_injective (f := O.subtype) Subtype.val_injective g, hg_map, hf_deg]
+  have hg_discr_unit : IsUnit g.discr := by
+    have hsub_discr : (g.discr : K) = f.discr := by
+      change O.subtype g.discr = f.discr
+      rw [← hg_map]
+      exact discr_map_of_injective O.subtype Subtype.val_injective (by rw [hg_deg]; omega)
+    have hval_discr : l.valuation K (g.discr : K) = 1 := by
+      rw [hsub_discr, hf_discr, map_mul, map_pow, map_inv₀, hval_d, hval_h, inv_one, one_pow, mul_one]
+    have hinv_mem : (g.discr : K)⁻¹ ∈ O := by
+      change l.valuation K (g.discr : K)⁻¹ ≤ 1
+      rw [map_inv₀, hval_discr, inv_one]
+    have hne0 : (g.discr : K) ≠ 0 := by
+      intro h0; rw [h0, map_zero] at hval_discr; exact zero_ne_one hval_discr
+    exact IsUnit.of_mul_eq_one ⟨(g.discr : K)⁻¹, hinv_mem⟩ (Subtype.ext (mul_inv_cancel₀ hne0))
+  have hg_cop : IsCoprime g g.derivative := by
+    rw [← Polynomial.isUnit_resultant_iff_isCoprime hg_monic]
+    have hdeg_pos : 0 < g.degree := by
+      rw [Polynomial.degree_eq_natDegree hg_monic.ne_zero, hg_deg]; exact_mod_cast (by omega : 0 < 3)
+    have hdeg_dg : g.derivative.natDegree = g.natDegree - 1 := by
+      apply le_antisymm (Polynomial.natDegree_derivative_le g)
+      refine Polynomial.le_natDegree_of_ne_zero ?_
+      rw [Polynomial.coeff_derivative, Nat.sub_add_cancel (by omega : 1 ≤ g.natDegree)]
+      have hlc : g.coeff g.natDegree = 1 := hg_monic.leadingCoeff
+      rw [hlc, one_mul]
+      intro h0
+      have h0K : (((g.natDegree - 1 : ℕ) : K) + 1) = 0 := by
+        have := congrArg O.subtype h0
+        simpa using this
+      have h0N : (g.natDegree - 1) + 1 = 0 := by exact_mod_cast h0K
+      omega
+    have hres := Polynomial.resultant_deriv hdeg_pos
+    rw [← hdeg_dg] at hres
+    rw [hres, hg_monic.leadingCoeff, mul_one]
+    exact (isUnit_neg_one.pow _).mul hg_discr_unit
+  exact ⟨0, g, hg_monic, hg_cop, by simp; exact hg_map⟩
+
+/-- Core height-combination step for `cubic_hessian_cap` over an abstract splitting field `E/K`. -/
+private lemma cubic_hessian_cap_of_split
+    {K E : Type} [Field K] [NumberField K] [Field E] [NumberField E] [Algebra K E]
+    (hK : IsQOrImaginaryQuadratic K) (ι : K →+* ℂ)
+    {h discF hessF : 𝓞 K} (hh : h ≠ 0) (hdisc_ne : discF ≠ 0)
+    (β : Fin 3 → E) (hβ_inj : Function.Injective β)
+    (hhess_id : (β 0 - β 1) ^ 2 + (β 1 - β 2) ^ 2 + (β 2 - β 0) ^ 2 =
+      algebraMap K E (2 * (hessF : K) / (h : K) ^ 2))
+    (hΔ_eq : (∏ i : Fin 3, ∏ j ∈ Finset.univ.erase i, (β i - β j)) =
+      -algebraMap K E ((discF : K) * (h : K)⁻¹ ^ (4 : ℕ)))
+    (S : Finset (IsDedekindDomain.HeightOneSpectrum (𝓞 K)))
+    (hS_log_le : ∑ l ∈ S, Real.log (Ideal.absNorm l.asIdeal : ℝ) ≤
+      Real.log (Ideal.absNorm (Ideal.span ({h * discF} : Set (𝓞 K))) : ℝ))
+    (hheight_upper :
+      Alpoge.SharpMordellConjecture.Arithmetic.MilnorWood.diffHeight β / Module.finrank K E ≤
+        Alpoge.SharpMordellConjecture.Arithmetic.SmoothCurve.bound S
+          (1 + 1 / ((60 : ℝ) + 1)) (1 + 1 / ((60 : ℝ) + 1)) (ack 16 (60 + 5))) :
+    let d : ℕ := Module.finrank ℚ K
+    let a_s : ℝ := 1 + 1 / ((60 : ℝ) + 1)
+    let B_K : ℝ := a_s * Real.log |(NumberField.discr K : ℝ)| + (ack 16 (60 + 5) : ℝ)
+    let K_cub : ℝ :=
+      (2 * a_s - 4 / 3) * Real.log ‖ι (h : K)‖ + Real.log (6 * ‖ι (h : K)‖ ^ 2) + 2 * |B_K| / (d : ℝ)
+    ‖ι ((4 * hessF : 𝓞 K) : K)‖ ≤ max 1 (Real.exp |K_cub|) * ‖ι (discF : K)‖ ^ ((12 : ℝ) / 5) := by
+  classical
+  intro d a_s B_K K_cub
+  have hd_pos : 0 < d := finrank_pos_of_isQOrIQ hK
+  have hh_ge1 : 1 ≤ ‖ι (h : K)‖ := one_le_norm_of_ne_zero hK ι hh
+  have hh_pos : 0 < ‖ι (h : K)‖ := lt_of_lt_of_le zero_lt_one hh_ge1
+  let D : ℝ := ‖ι (discF : K)‖
+  have hD_ge1 : 1 ≤ D := one_le_norm_of_ne_zero hK ι hdisc_ne
+  have hD_pos : 0 < D := lt_of_lt_of_le zero_lt_one hD_ge1
+  let H_abs : ℝ := ‖ι ((4 * hessF : 𝓞 K) : K)‖
+  change H_abs ≤ max 1 (Real.exp |K_cub|) * D ^ ((12 : ℝ) / 5)
+  by_cases hH0 : H_abs = 0
+  · rw [hH0]; positivity
+  have hH_pos : 0 < H_abs := lt_of_le_of_ne (norm_nonneg _) (Ne.symm hH0)
+  let Δ : E := ∏ i : Fin 3, ∏ j ∈ Finset.univ.erase i, (β i - β j)
+  have hΔ_ne : Δ ≠ 0 := by
+    refine Finset.prod_ne_zero_iff.mpr fun i _ => Finset.prod_ne_zero_iff.mpr fun j hj => ?_
+    exact sub_ne_zero.mpr (fun heq => (Finset.ne_of_mem_erase hj).symm (hβ_inj heq))
+  let tuple : Fin 3 × Fin 3 → E := fun p => β p.1 - β p.2
+  have htuple_ne : tuple ≠ 0 := by
+    intro h0
+    have h1 := congrFun h0 (0, 1)
+    dsimp only [tuple] at h1
+    have heq := congrArg Fin.val (hβ_inj (sub_eq_zero.mp h1))
+    simp at heq
+  have hmulH := NumberField.mulHeight_eq htuple_ne
+  have hfin_supp_Δ : (fun w : NumberField.FinitePlace E => w Δ).HasFiniteMulSupport :=
+    NumberField.FinitePlace.hasFiniteMulSupport hΔ_ne
+  have hfin_supp_sup : (fun w : NumberField.FinitePlace E => ⨆ p, w (tuple p)).HasFiniteMulSupport := by
+    let S₀ : Set (NumberField.FinitePlace E) :=
+      ⋃ p : {p : Fin 3 × Fin 3 // tuple p ≠ 0}, Function.mulSupport (fun w : NumberField.FinitePlace E => w (tuple p.1))
+    have hS0_fin : S₀.Finite := Set.finite_iUnion fun p => NumberField.FinitePlace.hasFiniteMulSupport p.2
+    refine hS0_fin.subset ?_
+    intro w hw
+    by_contra hnot
+    apply hw
+    have hall : ∀ p : Fin 3 × Fin 3, w (tuple p) ≤ 1 := by
+      intro p
+      by_cases hp : tuple p = 0
+      · simp [hp]
+      · have h1 : w (tuple p) = 1 := by
+          by_contra hne; exact hnot (Set.mem_iUnion.mpr ⟨⟨p, hp⟩, hne⟩)
+        linarith
+    obtain ⟨p₀, hp₀⟩ := Function.ne_iff.mp htuple_ne
+    have hp0_eq : w (tuple p₀) = 1 := by
+      by_contra hne; exact hnot (Set.mem_iUnion.mpr ⟨⟨p₀, hp₀⟩, hne⟩)
+    change (⨆ p, w (tuple p)) = 1
+    exact le_antisymm (ciSup_le hall) (hp0_eq ▸ le_ciSup (f := fun p => w (tuple p)) (Set.finite_range _).bddAbove p₀)
+  have hfin_le : ∏ᶠ w : NumberField.FinitePlace E, w Δ ≤
+      (∏ᶠ w : NumberField.FinitePlace E, ⨆ p, w (tuple p)) ^ (6 : ℕ) := by
+    let Sfin : Finset (NumberField.FinitePlace E) :=
+      hfin_supp_Δ.toFinset ∪ hfin_supp_sup.toFinset
+    have h1 : ∏ᶠ w : NumberField.FinitePlace E, w Δ = ∏ w ∈ Sfin, w Δ :=
+      finprod_eq_prod_of_mulSupport_subset _ fun w hw =>
+        Finset.mem_coe.mpr (Finset.mem_union_left _ (hfin_supp_Δ.mem_toFinset.mpr hw))
+    have h2 : ∏ᶠ w : NumberField.FinitePlace E, ⨆ p, w (tuple p) = ∏ w ∈ Sfin, ⨆ p, w (tuple p) :=
+      finprod_eq_prod_of_mulSupport_subset _ fun w hw =>
+        Finset.mem_coe.mpr (Finset.mem_union_right _ (hfin_supp_sup.mem_toFinset.mpr hw))
+    rw [h1, h2, ← Finset.prod_pow]
+    refine Finset.prod_le_prod₀ (fun w _ => AbsoluteValue.nonneg w.1 Δ) fun w _ => ?_
+    dsimp only [Δ]
+    rw [map_prod]
+    calc ∏ i : Fin 3, w (∏ j ∈ Finset.univ.erase i, (β i - β j))
+        = ∏ i : Fin 3, ∏ j ∈ Finset.univ.erase i, w (β i - β j) :=
+          Finset.prod_congr rfl fun i _ => map_prod w _ _
+      _ ≤ ∏ i : Fin 3, ∏ _j ∈ Finset.univ.erase i, (⨆ p, w (tuple p)) :=
+          Finset.prod_le_prod₀ (fun _ _ => Finset.prod_nonneg fun _ _ => AbsoluteValue.nonneg w.1 _) fun i _ =>
+            Finset.prod_le_prod₀ (fun _ _ => AbsoluteValue.nonneg w.1 _) fun j _ =>
+              le_ciSup (f := fun p => w (tuple p)) (Set.finite_range _).bddAbove (i, j)
+      _ = (⨆ p, w (tuple p)) ^ (6 : ℕ) := by
+          simp [Finset.prod_const, Finset.card_erase_of_mem, Finset.card_univ, Fintype.card_fin, ← pow_mul]
+  have hprod_formula := NumberField.prod_abs_eq_one hΔ_ne
+  have hfin_Δ_eq : ∏ᶠ w : NumberField.FinitePlace E, w Δ =
+      (∏ v : NumberField.InfinitePlace E, (v Δ) ^ v.mult)⁻¹ :=
+    eq_inv_of_mul_eq_one_right hprod_formula
+  let L_arch : ℝ := Real.sqrt (H_abs / (6 * ‖ι (h : K)‖ ^ 2))
+  have hLarch_pos : 0 < L_arch := Real.sqrt_pos.mpr (by positivity)
+  let R_arch : ℝ := D / ‖ι (h : K)‖ ^ (4 : ℕ)
+  have hRarch_pos : 0 < R_arch := by positivity
+  have hv_bounds : ∀ v : NumberField.InfinitePlace E,
+      L_arch ≤ (⨆ p, v (tuple p)) ∧ v Δ = R_arch := by
+    intro v
+    let φ : E →+* ℂ := v.embedding
+    have hφ_K : ∀ a : K, ‖φ (algebraMap K E a)‖ = ‖ι a‖ := fun a =>
+      norm_embedding_eq hK ι (φ.comp (algebraMap K E)) a
+    have hv_eq : ∀ z : E, v z = ‖φ z‖ := fun z =>
+      (NumberField.InfinitePlace.norm_embedding_eq v z).symm
+    have hv_Δ : v Δ = R_arch := by
+      rw [hv_eq]
+      dsimp only [Δ]
+      rw [hΔ_eq]
+      simp only [map_neg, map_mul, map_pow, map_inv₀, norm_neg, norm_mul, norm_pow, norm_inv]
+      rw [hφ_K, hφ_K, inv_pow, ← div_eq_mul_inv]
+    refine ⟨?_, hv_Δ⟩
+    let Mv : ℝ := ⨆ p, v (tuple p)
+    have hMv_ge : ∀ i j : Fin 3, v (β i - β j) ≤ Mv := fun i j =>
+      le_ciSup (f := fun p => v (tuple p)) (Set.finite_range _).bddAbove (i, j)
+    have hMv_nn : 0 ≤ Mv := (AbsoluteValue.nonneg v.1 _).trans (hMv_ge 0 1)
+    have htri : H_abs / (2 * ‖ι (h : K)‖ ^ 2) ≤ 3 * Mv ^ 2 := by
+      have hLHS_eq : ‖φ (algebraMap K E (2 * (hessF : K) / (h : K) ^ 2))‖ =
+          H_abs / (2 * ‖ι (h : K)‖ ^ 2) := by
+        rw [hφ_K, map_div₀, map_mul, map_ofNat, map_pow, norm_div, norm_mul, Complex.norm_ofNat, norm_pow]
+        have hH_eq : H_abs = 4 * ‖ι (hessF : K)‖ := by
+          dsimp only [H_abs]
+          have h4 : ((4 * hessF : 𝓞 K) : K) = (4 : K) * (hessF : K) := by
+            simpa only [map_mul, map_ofNat] using (rfl : ((4 * hessF : 𝓞 K) : K) = _)
+          rw [h4, map_mul, map_ofNat, norm_mul, Complex.norm_ofNat]
+        rw [hH_eq]; field_simp [ne_of_gt hh_pos]; ring
+      rw [← hLHS_eq, ← hhess_id, map_add, map_add, map_pow, map_pow, map_pow]
+      have h1 := norm_add_le (φ (β 0 - β 1) ^ 2 + φ (β 1 - β 2) ^ 2) (φ (β 2 - β 0) ^ 2)
+      have h2 := norm_add_le (φ (β 0 - β 1) ^ 2) (φ (β 1 - β 2) ^ 2)
+      simp only [norm_pow, ← hv_eq] at h1 h2
+      have hb01 : v (β 0 - β 1) ^ 2 ≤ Mv ^ 2 := pow_le_pow_left₀ (AbsoluteValue.nonneg v.1 _) (hMv_ge 0 1) 2
+      have hb12 : v (β 1 - β 2) ^ 2 ≤ Mv ^ 2 := pow_le_pow_left₀ (AbsoluteValue.nonneg v.1 _) (hMv_ge 1 2) 2
+      have hb20 : v (β 2 - β 0) ^ 2 ≤ Mv ^ 2 := pow_le_pow_left₀ (AbsoluteValue.nonneg v.1 _) (hMv_ge 2 0) 2
+      linarith
+    have hsq_le : H_abs / (6 * ‖ι (h : K)‖ ^ 2) ≤ Mv ^ 2 := by
+      have : H_abs / (6 * ‖ι (h : K)‖ ^ 2) = (H_abs / (2 * ‖ι (h : K)‖ ^ 2)) / 3 := by ring
+      rw [this]; linarith
+    calc L_arch = Real.sqrt (H_abs / (6 * ‖ι (h : K)‖ ^ 2)) := rfl
+      _ ≤ Real.sqrt (Mv ^ 2) := Real.sqrt_le_sqrt hsq_le
+      _ = Mv := Real.sqrt_sq hMv_nn
+  have hsum_mult : ∑ v : NumberField.InfinitePlace E, v.mult = Module.finrank ℚ E :=
+    NumberField.InfinitePlace.sum_mult_eq
+  have hfinrank_E : Module.finrank ℚ E = d * Module.finrank K E :=
+    (Module.finrank_mul_finrank ℚ K E).symm
+  have hmulH_pow : (L_arch ^ (6 : ℕ) / R_arch) ^ Module.finrank ℚ E ≤ (Height.mulHeight tuple) ^ (6 : ℕ) := by
+    rw [hmulH, mul_pow (∏ v : NumberField.InfinitePlace E, (⨆ i, v (tuple i)) ^ v.mult)]
+    have hinf_le : (L_arch ^ (6 : ℕ)) ^ Module.finrank ℚ E ≤
+        (∏ v : NumberField.InfinitePlace E, (⨆ p, v (tuple p)) ^ v.mult) ^ (6 : ℕ) := by
+      rw [← hsum_mult, ← Finset.prod_pow, ← Finset.prod_pow_eq_pow_sum]
+      refine Finset.prod_le_prod₀ (fun _ _ => by positivity) fun v _ => ?_
+      rw [← pow_mul, ← pow_mul, mul_comm v.mult 6]
+      exact pow_le_pow_left₀ (le_of_lt hLarch_pos) (hv_bounds v).1 _
+    have hinf_Δ_eq : ∏ v : NumberField.InfinitePlace E, (v Δ) ^ v.mult = R_arch ^ Module.finrank ℚ E := by
+      rw [← hsum_mult, ← Finset.prod_pow_eq_pow_sum]
+      refine Finset.prod_congr rfl fun v _ => by rw [(hv_bounds v).2]
+    have hfin_ge : (R_arch ^ Module.finrank ℚ E)⁻¹ ≤
+        (∏ᶠ w : NumberField.FinitePlace E, ⨆ p, w (tuple p)) ^ (6 : ℕ) := by
+      rw [← hinf_Δ_eq, ← hfin_Δ_eq]; exact hfin_le
+    rw [div_pow, div_eq_mul_inv]
+    exact mul_le_mul hinf_le hfin_ge (by positivity)
+      (pow_nonneg (Finset.prod_nonneg fun v _ => pow_nonneg
+        (le_trans (le_of_lt hLarch_pos) (hv_bounds v).1) _) _)
+  have hlog_step : (Module.finrank ℚ E : ℝ) * ((6 : ℝ) * Real.log L_arch - Real.log R_arch) ≤
+      (6 : ℝ) * Alpoge.SharpMordellConjecture.Arithmetic.MilnorWood.diffHeight β := by
+    have h1 := Real.log_le_log (by positivity) hmulH_pow
+    rw [Real.log_pow, Real.log_div (by positivity) (ne_of_gt hRarch_pos), Real.log_pow,
+      Real.log_pow] at h1
+    push_cast at h1 ⊢
+    exact h1
+  have hfinrank_KE_pos : (0 : ℝ) < (Module.finrank K E : ℝ) := by
+    exact_mod_cast Module.finrank_pos (R := K) (M := E)
+  have hdiffH_lower : (d : ℝ) * (Real.log L_arch - Real.log R_arch / 6) ≤
+      Alpoge.SharpMordellConjecture.Arithmetic.MilnorWood.diffHeight β / (Module.finrank K E : ℝ) := by
+    rw [hfinrank_E, Nat.cast_mul] at hlog_step
+    rw [le_div_iff₀ hfinrank_KE_pos]
+    linarith
+  have hS_norm_log : Real.log (Ideal.absNorm (Ideal.span ({h * discF} : Set (𝓞 K))) : ℝ) =
+      (d : ℝ) * (Real.log ‖ι (h : K)‖ + Real.log D) := by
+    rw [← norm_pow_finrank_eq_absNorm_span hK ι (h * discF)]
+    have hmul_coe : ((h * discF : 𝓞 K) : K) = (h : K) * (discF : K) :=
+      map_mul (algebraMap (𝓞 K) K) h discF
+    rw [hmul_coe, map_mul, norm_mul, Real.log_pow, Real.log_mul (ne_of_gt hh_pos) (ne_of_gt hD_pos)]
+  have hbound_upper :
+      Alpoge.SharpMordellConjecture.Arithmetic.SmoothCurve.bound S a_s a_s (ack 16 (60 + 5)) ≤
+        (d : ℝ) * (a_s * (Real.log ‖ι (h : K)‖ + Real.log D) + |B_K| / (d : ℝ)) := by
+    dsimp only [Alpoge.SharpMordellConjecture.Arithmetic.SmoothCurve.bound]
+    have h1 : a_s * ∑ l ∈ S, Real.log (Ideal.absNorm l.asIdeal : ℝ) ≤
+        a_s * ((d : ℝ) * (Real.log ‖ι (h : K)‖ + Real.log D)) := by
+      rw [← hS_norm_log]
+      exact mul_le_mul_of_nonneg_left hS_log_le (by dsimp only [a_s]; positivity)
+    have h2 : a_s * Real.log |(NumberField.discr K : ℝ)| + (ack 16 (60 + 5) : ℝ) ≤ |B_K| :=
+      le_abs_self B_K
+    have h3 : (d : ℝ) * (|B_K| / (d : ℝ)) = |B_K| := mul_div_cancel₀ _ (by positivity)
+    have h4 : (d : ℝ) * (a_s * (Real.log ‖ι (h : K)‖ + Real.log D) + |B_K| / (d : ℝ)) =
+        a_s * ((d : ℝ) * (Real.log ‖ι (h : K)‖ + Real.log D)) + |B_K| := by
+      rw [mul_add, h3]; ring
+    rw [h4]; linarith
+  have hchain : Real.log L_arch - Real.log R_arch / 6 ≤
+      a_s * (Real.log ‖ι (h : K)‖ + Real.log D) + |B_K| / (d : ℝ) := by
+    have hfull := hdiffH_lower.trans (hheight_upper.trans hbound_upper)
+    exact le_of_mul_le_mul_left hfull (by exact_mod_cast hd_pos)
+  have hlog_L : Real.log L_arch = (1 / 2 : ℝ) * (Real.log H_abs - Real.log (6 * ‖ι (h : K)‖ ^ 2)) := by
+    dsimp only [L_arch]
+    rw [Real.log_sqrt (by positivity), Real.log_div (ne_of_gt hH_pos) (by positivity)]
+    ring
+  have hlog_R : Real.log R_arch = Real.log D - 4 * Real.log ‖ι (h : K)‖ := by
+    dsimp only [R_arch]
+    rw [Real.log_div (ne_of_gt hD_pos) (by positivity), Real.log_pow]; push_cast; ring
+  rw [hlog_L, hlog_R] at hchain
+  have hexp_le : 2 * (a_s + 1 / 6) ≤ (12 : ℝ) / 5 := by
+    dsimp only [a_s]; norm_num
+  have hlogD_nn : 0 ≤ Real.log D := Real.log_nonneg hD_ge1
+  have hlogH_le : Real.log H_abs ≤ Real.log (Real.exp |K_cub| * D ^ ((12 : ℝ) / 5)) := by
+    rw [Real.log_mul (ne_of_gt (Real.exp_pos _)) (by positivity), Real.log_exp, Real.log_rpow hD_pos]
+    have h1 : Real.log H_abs ≤ 2 * (a_s + 1 / 6) * Real.log D + K_cub := by
+      dsimp only [K_cub, a_s] at hchain ⊢
+      have hBK_eq : 2 * (|B_K| / (d : ℝ)) = 2 * |B_K| / (d : ℝ) := by ring
+      linarith
+    have h2 : 2 * (a_s + 1 / 6) * Real.log D ≤ ((12 : ℝ) / 5) * Real.log D :=
+      mul_le_mul_of_nonneg_right hexp_le hlogD_nn
+    have h3 : K_cub ≤ |K_cub| := le_abs_self K_cub
+    linarith
+  have hH_le : H_abs ≤ Real.exp |K_cub| * D ^ ((12 : ℝ) / 5) :=
+    (Real.log_le_log_iff hH_pos (by positivity)).mp hlogH_le
+  exact hH_le.trans (mul_le_mul_of_nonneg_right (le_max_right _ _) (by positivity))
+
+/-- Section 1, Theorem 1.3(2) (cubic-Hessian cap via `LineHeightWith` alone):
+for every `K = ℚ` or imaginary quadratic field and every nonzero `h ∈ 𝓞 K`, there exists
+`C₃ ≥ 1` such that for every binary cubic `F : Fin 4 → 𝓞 K` with `cubicDisc F ≠ 0` and every
+`(x₀, y₀) ∈ (𝓞 K)²` with `F(x₀, y₀) = h`,
+`‖ι (4 * cubicHess F x₀ y₀)‖ ≤ C₃ * ‖ι (cubicDisc F)‖ ^ (12 / 5)`.
+Uses only `Alpoge.SharpMordellConjecture.statement` (no separate `abc` axiom). -/
+theorem cubic_hessian_cap {K : Type} [Field K] [NumberField K]
+    (hK : IsQOrImaginaryQuadratic K) (ι : K →+* ℂ)
+    {h : 𝓞 K} (hh : h ≠ 0) :
+    ∃ C₃ : ℝ, 1 ≤ C₃ ∧ ∀ (F : Fin 4 → 𝓞 K), cubicDisc F ≠ 0 →
+      ∀ x₀ y₀ : 𝓞 K, evalForm F x₀ y₀ = h →
+        ‖ι ((4 * cubicHess F x₀ y₀ : 𝓞 K) : K)‖ ≤
+          C₃ * ‖ι ((cubicDisc F : 𝓞 K) : K)‖ ^ ((12 : ℝ) / 5) := by
+  classical
+  let d : ℕ := Module.finrank ℚ K
+  have hd_le2 : d ≤ 2 := by rcases finrank_eq_one_or_two hK with h1 | h2 <;> omega
+  have hns : (3 : ℕ) ≤ 60 := by omega
+  have hKs : d ≤ 60 := by omega
+  have hh_K_ne : (h : K) ≠ 0 := by
+    intro h0; exact hh (NumberField.RingOfIntegers.coe_injective (h0.trans (map_zero _).symm))
+  let a_s : ℝ := 1 + 1 / ((60 : ℝ) + 1)
+  let B_K : ℝ := a_s * Real.log |(NumberField.discr K : ℝ)| + (ack 16 (60 + 5) : ℝ)
+  let K_cub : ℝ :=
+    (2 * a_s - 4 / 3) * Real.log ‖ι (h : K)‖ + Real.log (6 * ‖ι (h : K)‖ ^ 2) + 2 * |B_K| / (d : ℝ)
+  refine ⟨max 1 (Real.exp |K_cub|), le_max_left _ _, ?_⟩
+  intro F hdisc_ne x₀ y₀ heval
+  let discF : 𝓞 K := cubicDisc F
+  let hessF : 𝓞 K := cubicHess F x₀ y₀
+  -- Step 1: Branch-free transformation `γ₀ = [[x₀, -r₀], [y₀, -s₀]]` with `det γ₀ = -h`.
+  let s₀ : 𝓞 K := F 0 * x₀ ^ 2 + F 1 * x₀ * y₀ + F 2 * y₀ ^ 2
+  let r₀ : 𝓞 K := -(F 3 * y₀ ^ 2)
+  have hdet_int : x₀ * (-s₀) - (-r₀) * y₀ = -h := by
+    rw [← heval, evalForm_three]
+    dsimp only [s₀, r₀]; ring
+  let b : Fin 4 → 𝓞 K := cubicAction F x₀ (-r₀) y₀ (-s₀)
+  let discB : 𝓞 K := cubicDisc b
+  have hb0 : b 0 = h := by
+    rw [← heval, evalForm_three]
+    dsimp only [b, cubicAction, mkFin4_0]
+  have hb_disc : discB = h ^ 6 * discF := by
+    have hcov : cubicDisc (cubicAction F x₀ (-r₀) y₀ (-s₀)) =
+        (x₀ * (-s₀) - (-r₀) * y₀) ^ 6 * cubicDisc F := by
+      unfold cubicDisc cubicAction mkFin4
+      simp only
+      ring
+    dsimp only [discB, discF]
+    rw [show b = cubicAction F x₀ (-r₀) y₀ (-s₀) from rfl, hcov, hdet_int]
+    ring
+  have hb_hess : b 1 ^ 2 - 3 * h * b 2 = h ^ 2 * hessF := by
+    have h1 := cubicHess_cubicAction_one_zero F x₀ (-r₀) y₀ (-s₀)
+    rw [cubicHess_one_zero] at h1
+    change b 1 ^ 2 - 3 * b 0 * b 2 = (x₀ * (-s₀) - (-r₀) * y₀) ^ 2 * hessF at h1
+    rw [hb0, hdet_int] at h1
+    linear_combination h1
+  -- Step 2: Monic cubic `f(T) = T^3 + (b₁/h²) T² + (b₂/h³) T + (b₃/h⁴)` with `f.discr = disc(F)/h⁴`.
+  let c₁ : K := (b 1 : K) / (h : K) ^ 2
+  let c₂ : K := (b 2 : K) / (h : K) ^ 3
+  let c₃ : K := (b 3 : K) / (h : K) ^ 4
+  let f : K[X] := Polynomial.X ^ 3 + Polynomial.C c₁ * Polynomial.X ^ 2 +
+    Polynomial.C c₂ * Polynomial.X + Polynomial.C c₃
+  have hf_c3 : f.coeff 3 = 1 := by
+    dsimp only [f]
+    simp only [Polynomial.coeff_add, Polynomial.coeff_X_pow, Polynomial.coeff_C_mul,
+      Polynomial.coeff_X, Polynomial.coeff_C]
+    norm_num
+  have hf_c2 : f.coeff 2 = c₁ := by
+    dsimp only [f]
+    simp only [Polynomial.coeff_add, Polynomial.coeff_X_pow, Polynomial.coeff_C_mul,
+      Polynomial.coeff_X, Polynomial.coeff_C]
+    norm_num
+  have hf_c1 : f.coeff 1 = c₂ := by
+    dsimp only [f]
+    simp only [Polynomial.coeff_add, Polynomial.coeff_X_pow, Polynomial.coeff_C_mul,
+      Polynomial.coeff_X, Polynomial.coeff_C]
+    norm_num
+  have hf_c0 : f.coeff 0 = c₃ := by
+    dsimp only [f]
+    simp only [Polynomial.coeff_add, Polynomial.coeff_X_pow, Polynomial.coeff_C_mul,
+      Polynomial.coeff_X, Polynomial.coeff_C]
+    norm_num
+  have hf_deg : f.natDegree = 3 := by
+    apply le_antisymm
+    · dsimp only [f]
+      refine (Polynomial.natDegree_add_le _ _).trans (max_le ?_ (by simp))
+      refine (Polynomial.natDegree_add_le _ _).trans (max_le ?_ ?_)
+      · refine (Polynomial.natDegree_add_le _ _).trans (max_le (by simp) ?_)
+        exact (Polynomial.natDegree_C_mul_le _ _).trans (by simp)
+      · exact (Polynomial.natDegree_C_mul_le _ _).trans (by simp)
+    · exact Polynomial.le_natDegree_of_ne_zero (by rw [hf_c3]; exact one_ne_zero)
+  have hf_monic : f.Monic := by
+    rw [Polynomial.Monic, Polynomial.leadingCoeff, hf_deg, hf_c3]
+  have hf_deg3 : f.degree = 3 := by
+    rw [Polynomial.degree_eq_natDegree hf_monic.ne_zero, hf_deg]; rfl
+  have hf_discr_formula : f.discr =
+      c₁ ^ 2 * c₂ ^ 2 - 4 * c₂ ^ 3 - 4 * c₁ ^ 3 * c₃ - 27 * c₃ ^ 2 + 18 * c₁ * c₂ * c₃ := by
+    rw [Polynomial.discr_of_degree_eq_three hf_deg3, hf_c3, hf_c2, hf_c1, hf_c0]
+    ring
+  have hf_discr : f.discr = (discF : K) * (h : K)⁻¹ ^ (4 : ℕ) := by
+    rw [hf_discr_formula]
+    have hb_disc_K : (discB : K) = (h : K) ^ 6 * (discF : K) := by
+      simpa only [map_mul, map_pow] using congrArg (algebraMap (𝓞 K) K) hb_disc
+    have hb_disc_exp : (discB : K) =
+        (b 1 : K) ^ 2 * (b 2 : K) ^ 2 - 4 * (h : K) * (b 2 : K) ^ 3 -
+          4 * (b 1 : K) ^ 3 * (b 3 : K) - 27 * (h : K) ^ 2 * (b 3 : K) ^ 2 +
+          18 * (h : K) * (b 1 : K) * (b 2 : K) * (b 3 : K) := by
+      have h1 : discB = b 1 ^ 2 * b 2 ^ 2 - 4 * h * b 2 ^ 3 - 4 * b 1 ^ 3 * b 3 -
+          27 * h ^ 2 * b 3 ^ 2 + 18 * h * b 1 * b 2 * b 3 := by
+        dsimp only [discB]; unfold cubicDisc; rw [hb0]
+      simpa only [map_add, map_sub, map_mul, map_pow, map_ofNat] using congrArg (algebraMap (𝓞 K) K) h1
+    dsimp only [c₁, c₂, c₃]
+    field_simp [hh_K_ne]
+    linear_combination hb_disc_K - hb_disc_exp
+  have hf_discr_ne : f.discr ≠ 0 := by
+    rw [hf_discr]
+    have hd_K_ne : (discF : K) ≠ 0 := by
+      intro h0; exact hdisc_ne (NumberField.RingOfIntegers.coe_injective (h0.trans (map_zero _).symm))
+    exact mul_ne_zero hd_K_ne (pow_ne_zero 4 (inv_ne_zero hh_K_ne))
+  have hf_sep : f.Separable := by
+    change IsCoprime f f.derivative
+    rw [← Polynomial.isUnit_resultant_iff_isCoprime hf_monic]
+    have hdeg_pos : 0 < f.degree := by rw [hf_deg3]; exact_mod_cast (by omega : 0 < 3)
+    have hdeg_df : f.derivative.natDegree = f.natDegree - 1 := by
+      apply le_antisymm (Polynomial.natDegree_derivative_le f)
+      refine Polynomial.le_natDegree_of_ne_zero ?_
+      rw [hf_deg, Polynomial.coeff_derivative, show (3 : ℕ) - 1 + 1 = 3 by rfl, hf_c3]
+      norm_num
+    have hres := Polynomial.resultant_deriv hdeg_pos
+    rw [← hdeg_df] at hres
+    rw [hres, hf_monic.leadingCoeff, mul_one]
+    exact (isUnit_neg_one.pow _).mul (isUnit_iff_ne_zero.mpr hf_discr_ne)
+  -- Step 3: Splitting field `E := f.SplittingField` and roots `β : Fin 3 → E`.
+  let E := f.SplittingField
+  haveI : FiniteDimensional K E := inferInstance
+  haveI : FiniteDimensional ℚ E := FiniteDimensional.trans ℚ K E
+  haveI : CharZero E := charZero_of_injective_algebraMap (algebraMap K E).injective
+  haveI : NumberField E := {}
+  let fE : E[X] := f.map (algebraMap K E)
+  have hfE_splits : fE.Splits := Polynomial.SplittingField.splits f
+  have hfE_deg : fE.natDegree = 3 := by
+    dsimp only [fE]
+    rw [Polynomial.natDegree_map_eq_of_injective (algebraMap K E).injective, hf_deg]
+  have hfE_monic : fE.Monic := hf_monic.map (algebraMap K E)
+  have hcard : fE.roots.card = 3 :=
+    (Polynomial.Splits.natDegree_eq_card_roots hfE_splits).symm.trans hfE_deg
+  have hnodup : fE.roots.Nodup := Polynomial.nodup_roots (hf_sep.map (f := algebraMap K E))
+  let L : List E := fE.roots.toList
+  have hL_len : L.length = 3 := by rw [Multiset.length_toList, hcard]
+  have hL_nodup : L.Nodup := Multiset.coe_nodup.mp (by rw [Multiset.coe_toList]; exact hnodup)
+  let β : Fin 3 → E := fun i => L[i.1]'(by omega)
+  have hβ_inj : Function.Injective β := by
+    intro i j hij
+    have h1 := (List.nodup_iff_injective_get.mp hL_nodup)
+      (a₁ := ⟨i.1, by omega⟩) (a₂ := ⟨j.1, by omega⟩) hij
+    exact Fin.ext (by simpa using congrArg Fin.val h1)
+  have hf_split : f.map (algebraMap K E) = ∏ i : Fin 3, (Polynomial.X - Polynomial.C (β i)) := by
+    have hprod_roots : fE = (fE.roots.map fun a => Polynomial.X - Polynomial.C a).prod := by
+      have h := Polynomial.Splits.eq_prod_roots hfE_splits
+      rwa [hfE_monic.leadingCoeff, Polynomial.C_1, one_mul] at h
+    change fE = _
+    rw [hprod_roots]
+    have h1 : fE.roots = (L : Multiset E) := (Multiset.coe_toList fE.roots).symm
+    rw [h1, Multiset.map_coe, Multiset.prod_coe]
+    have h2 : (L.map fun a => Polynomial.X - Polynomial.C a).prod =
+        ∏ i : Fin L.length, (Polynomial.X - Polynomial.C L[i.1]) := by
+      conv_lhs => rw [← List.ofFn_getElem (xs := L)]
+      rw [List.map_ofFn, List.prod_ofFn]; rfl
+    rw [h2]
+    refine Fintype.prod_equiv (finCongr hL_len) _ _ fun i => ?_
+    simp [β]
+  -- Vieta identities on `f` over `E` (cubic-Hessian identity `(1.6)` + discriminant product).
+  have hprod3 : f.map (algebraMap K E) =
+      Polynomial.X ^ 3 + Polynomial.C (-(β 0 + β 1 + β 2)) * Polynomial.X ^ 2 +
+      Polynomial.C (β 0 * β 1 + β 1 * β 2 + β 2 * β 0) * Polynomial.X +
+      Polynomial.C (-(β 0 * β 1 * β 2)) := by
+    rw [hf_split, Fin.prod_univ_three]
+    simp only [map_neg, map_add, map_mul]; ring
+  have hc2_eq : algebraMap K E c₁ = -(β 0 + β 1 + β 2) := by
+    have h1 := congrArg (fun p : E[X] => p.coeff 2) hprod3
+    rw [Polynomial.coeff_map, hf_c2] at h1
+    simpa only [Polynomial.coeff_add, Polynomial.coeff_X_pow, Polynomial.coeff_C_mul,
+      Polynomial.coeff_X, Polynomial.coeff_C, Nat.reduceEqDiff, ↓reduceIte, mul_one, mul_zero,
+      add_zero, zero_add] using h1
+  have hc1_eq : algebraMap K E c₂ = β 0 * β 1 + β 1 * β 2 + β 2 * β 0 := by
+    have h1 := congrArg (fun p : E[X] => p.coeff 1) hprod3
+    rw [Polynomial.coeff_map, hf_c1] at h1
+    simpa only [Polynomial.coeff_add, Polynomial.coeff_X_pow, Polynomial.coeff_C_mul,
+      Polynomial.coeff_X, Polynomial.coeff_C, Nat.reduceEqDiff, ↓reduceIte, mul_one, mul_zero,
+      add_zero, zero_add] using h1
+  have hc0_eq : algebraMap K E c₃ = -(β 0 * β 1 * β 2) := by
+    have h1 := congrArg (fun p : E[X] => p.coeff 0) hprod3
+    rw [Polynomial.coeff_map, hf_c0] at h1
+    simpa only [Polynomial.coeff_add, Polynomial.coeff_X_pow, Polynomial.coeff_C_mul,
+      Polynomial.coeff_X, Polynomial.coeff_C, Nat.reduceEqDiff, ↓reduceIte, mul_one, mul_zero,
+      add_zero, zero_add] using h1
+  have hhess_id : (β 0 - β 1) ^ 2 + (β 1 - β 2) ^ 2 + (β 2 - β 0) ^ 2 =
+      algebraMap K E (2 * (hessF : K) / (h : K) ^ 2) := by
+    have hK_eq : 2 * c₁ ^ 2 - 6 * c₂ = 2 * (hessF : K) / (h : K) ^ 2 := by
+      have hb_hess_K : (b 1 : K) ^ 2 - 3 * (h : K) * (b 2 : K) =
+          (h : K) ^ 2 * (hessF : K) := by
+        simpa only [map_sub, map_mul, map_pow, map_ofNat] using congrArg (algebraMap (𝓞 K) K) hb_hess
+      dsimp only [c₁, c₂]
+      field_simp [hh_K_ne]
+      linear_combination 2 * hb_hess_K
+    rw [← hK_eq, map_sub, map_mul, map_pow, map_mul, map_ofNat, map_ofNat, hc2_eq, hc1_eq]
+    ring
+  have hΔ_eq : (∏ i : Fin 3, ∏ j ∈ Finset.univ.erase i, (β i - β j)) =
+      -algebraMap K E ((discF : K) * (h : K)⁻¹ ^ (4 : ℕ)) := by
+    rw [← hf_discr, hf_discr_formula]
+    simp only [map_add, map_sub, map_mul, map_pow, map_ofNat, hc2_eq, hc1_eq, hc0_eq]
+    have hfin3 : (∏ i : Fin 3, ∏ j ∈ Finset.univ.erase i, (β i - β j)) =
+        ((β 0 - β 1) * (β 0 - β 2)) * ((β 1 - β 0) * (β 1 - β 2)) * ((β 2 - β 0) * (β 2 - β 1)) := by
+      rw [Fin.prod_univ_three]
+      have h0 : (Finset.univ.erase (0 : Fin 3)) = {1, 2} := by decide
+      have h1 : (Finset.univ.erase (1 : Fin 3)) = {0, 2} := by decide
+      have h2 : (Finset.univ.erase (2 : Fin 3)) = {0, 1} := by decide
+      rw [h0, h1, h2]
+      simp [Finset.prod_pair]
+    rw [hfin3]; ring
+  -- Step 4: Invoke `line_diffHeight_bound` outside `S = primes dividing h * discF` and finish!
+  have hhz_ne : h * discF ≠ 0 := mul_ne_zero hh hdisc_ne
+  obtain ⟨S, hS_not_dvd, hS_log_le⟩ := exists_bad_primes_finset hhz_ne
+  have hgood := cubic_good_reduction h discF (b 1) (b 2) (b 3)
+    f rfl hf_monic hf_deg hf_discr S hS_not_dvd
+  have hheight_upper := line_diffHeight_bound hns hKs f hf_monic hf_sep β hf_split S hgood
+  exact cubic_hessian_cap_of_split hK ι hh hdisc_ne β hβ_inj hhess_id hΔ_eq S hS_log_le hheight_upper
+
+/-! ### Section 6: Main Theorem for Degree `n ≥ 4` (`thue_conj_degree_ge_four`) -/
 
 /-- Conjecture 1.1 of Faye (`arXiv:2612.07466v1`) for every degree `n ≥ 4`:
 for `K = ℚ` or an imaginary quadratic field and any nonzero `h ∈ 𝓞 K`,
-`solubleCount ι n h X / formsCount ι n X → 0` as `X → ∞`. -/
+`solubleCount ι n h X / formsCount ι n X → 0` as `X → ∞`.
+Combines `high_degree_height_bound` (Theorem 1.3(1)) with the zero-ideal small-solution bound
+`SmallSolutions.small_solutions_bound` (Proposition 3.1). -/
 theorem thue_conj_degree_ge_four {K : Type} [Field K] [NumberField K]
     (hK : IsQOrImaginaryQuadratic K) (ι : K →+* ℂ)
     {n : ℕ} (hn : 4 ≤ n) {h : 𝓞 K} (hh : h ≠ 0) :
@@ -1742,14 +2322,15 @@ theorem thue_conj_degree_ge_four {K : Type} [Field K] [NumberField K]
   classical
   let d : ℕ := Module.finrank ℚ K
   have hd_pos : 0 < d := finrank_pos_of_isQOrIQ hK
+  let ε : ℝ := (d : ℝ) / (2 * (3 * (n : ℝ) + 1))
+  have hε_pos : 0 < ε := by positivity
   obtain ⟨C_eff, hCeff_ge1, hheight⟩ := high_degree_height_bound hK ι hn hh
-  obtain ⟨C_sm, hCsm_pos, hsmall⟩ := small_solutions_bound hK ι (by omega : 3 ≤ n) hh
+  obtain ⟨C_sm, hCsm_pos, hsmall⟩ := small_solutions_bound hK ι (by omega : 3 ≤ n) hh hε_pos
   obtain ⟨c_low, hclow_pos, hclow⟩ := exists_formsCount_ge hK ι n
   have hCeff_pos : 0 < C_eff := lt_of_lt_of_le zero_lt_one hCeff_ge1
-  let M_const : ℝ :=
-    ((n : ℝ) * (3 : ℝ) ^ (d * n) + C_sm * (2 + C_eff ^ ((d : ℝ) + (d : ℝ) / 100))) / c_low
+  let C_Y : ℝ := C_eff ^ ((d : ℝ) + (n : ℝ) * ε)
+  let M_const : ℝ := ((n : ℝ) * (3 : ℝ) ^ (d * n) + C_sm * (1 + C_Y)) / c_low
   have hM_nn : 0 ≤ M_const := by positivity
-  -- Prove `ratio X ≤ M_const * X ^ (-((d : ℝ) / 2))` for all `X ≥ 1`!
   have hratio_le : ∀ X : ℝ, 1 ≤ X →
       (solubleCount ι n h X : ℝ) / (formsCount ι n X : ℝ) ≤ M_const * X ^ (-((d : ℝ) / 2)) := by
     intro X hX
@@ -1758,7 +2339,8 @@ theorem thue_conj_degree_ge_four {K : Type} [Field K] [NumberField K]
     have hY_ge1 : 1 ≤ Y := by
       dsimp only [Y]
       calc (1 : ℝ) = 1 * 1 ^ (3 : ℕ) := by ring
-        _ ≤ C_eff * X ^ (3 : ℕ) := mul_le_mul hCeff_ge1 (pow_le_pow_left₀ zero_le_one hX 3) (by positivity) (by positivity)
+        _ ≤ C_eff * X ^ (3 : ℕ) :=
+            mul_le_mul hCeff_ge1 (pow_le_pow_left₀ zero_le_one hX 3) (by positivity) (by positivity)
     let Bad : Set (Fin (n + 1) → 𝓞 K) :=
       {F ∈ formsSet ι n X | F 0 = 0 ∨ ¬ (formToPoly F).Separable}
     let Small : Set (Fin (n + 1) → 𝓞 K) :=
@@ -1784,51 +2366,57 @@ theorem thue_conj_degree_ge_four {K : Type} [Field K] [NumberField K]
             mul_le_mul_of_nonneg_left (pow_le_pow_left₀ (by positivity) hb n) (by positivity)
         _ = (n : ℝ) * (3 : ℝ) ^ (d * n) * X ^ (d * n) := by
             rw [← pow_mul, mul_pow]; ring
-    have hSmall_le : (Small.ncard : ℝ) ≤
-        C_sm * (2 * X ^ (d * n) + C_eff ^ ((d : ℝ) + (d : ℝ) / 100) * X ^ ((d : ℝ) * (403 / 100))) := by
-      refine hSmall.2.trans ?_
-      refine mul_le_mul_of_nonneg_left ?_ (le_of_lt hCsm_pos)
-      have h1_le : (1 : ℝ) ≤ X ^ (d * n) := one_le_pow₀ hX
-      have hY_pow : X ^ d * Y ^ ((d : ℝ) + (d : ℝ) / 100) =
-          C_eff ^ ((d : ℝ) + (d : ℝ) / 100) * X ^ ((d : ℝ) * (403 / 100)) := by
-        dsimp only [Y]
-        rw [Real.mul_rpow (le_of_lt hCeff_pos) (by positivity),
-          ← Real.rpow_natCast X 3, ← Real.rpow_mul (le_of_lt hX_pos),
-          ← Real.rpow_natCast X d, ← mul_assoc, mul_comm (X ^ (d : ℝ)), mul_assoc,
-          ← Real.rpow_add hX_pos]
-        congr 2; push_cast; ring
-      linarith
+    have hY_term : X ^ d * Y ^ d * (X * Y ^ n) ^ ε = C_Y * X ^ ((9 : ℝ) / 2 * (d : ℝ)) := by
+      dsimp only [Y, C_Y]
+      have hYn : (C_eff * X ^ (3 : ℕ)) ^ n = C_eff ^ n * X ^ (3 * n) := by
+        rw [mul_pow, ← pow_mul]
+      rw [hYn, mul_pow, ← pow_mul,
+        show X * (C_eff ^ n * X ^ (3 * n)) = C_eff ^ n * X ^ (3 * n + 1) by rw [pow_succ']; ring,
+        Real.mul_rpow (by positivity) (by positivity),
+        ← Real.rpow_natCast C_eff d, ← Real.rpow_natCast C_eff n, ← Real.rpow_mul (le_of_lt hCeff_pos),
+        ← Real.rpow_natCast X d, ← Real.rpow_natCast X (3 * d),
+        ← Real.rpow_natCast X (3 * n + 1), ← Real.rpow_mul (le_of_lt hX_pos)]
+      calc X ^ (d : ℝ) * (C_eff ^ (d : ℝ) * X ^ ((3 * d : ℕ) : ℝ)) *
+            (C_eff ^ ((n : ℝ) * ε) * X ^ (((3 * n + 1 : ℕ) : ℝ) * ε))
+          = (C_eff ^ (d : ℝ) * C_eff ^ ((n : ℝ) * ε)) *
+              (X ^ (d : ℝ) * X ^ ((3 * d : ℕ) : ℝ) * X ^ (((3 * n + 1 : ℕ) : ℝ) * ε)) := by ring
+        _ = C_eff ^ ((d : ℝ) + (n : ℝ) * ε) *
+              X ^ ((d : ℝ) + ((3 * d : ℕ) : ℝ) + ((3 * n + 1 : ℕ) : ℝ) * ε) := by
+            rw [← Real.rpow_add hCeff_pos, ← Real.rpow_add hX_pos, ← Real.rpow_add hX_pos]
+        _ = C_eff ^ ((d : ℝ) + (n : ℝ) * ε) * X ^ ((9 : ℝ) / 2 * (d : ℝ)) := by
+            congr 2
+            dsimp only [ε]
+            have hne : (3 * (n : ℝ) + 1) ≠ 0 := by positivity
+            push_cast
+            field_simp [hne]; ring
     have hpow_le1 : X ^ (d * n) ≤ X ^ ((d : ℝ) * ((n : ℝ) + 1 / 2)) := by
       rw [← Real.rpow_natCast]
       refine Real.rpow_le_rpow_of_exponent_le hX ?_
       rw [Nat.cast_mul]
-      have hd_nn : (0 : ℝ) ≤ (d : ℝ) := by positivity
-      nlinarith
-    have hpow_le2 : X ^ ((d : ℝ) * (403 / 100)) ≤ X ^ ((d : ℝ) * ((n : ℝ) + 1 / 2)) := by
+      exact mul_le_mul_of_nonneg_left (by linarith) (Nat.cast_nonneg d)
+    have hpow_le2 : X ^ ((9 : ℝ) / 2 * (d : ℝ)) ≤ X ^ ((d : ℝ) * ((n : ℝ) + 1 / 2)) := by
       refine Real.rpow_le_rpow_of_exponent_le hX ?_
       have hn_r : (4 : ℝ) ≤ (n : ℝ) := by exact_mod_cast hn
-      have hd_nn : (0 : ℝ) ≤ (d : ℝ) := by positivity
-      nlinarith
+      rw [mul_comm ((9 : ℝ) / 2) (d : ℝ)]
+      exact mul_le_mul_of_nonneg_left (by linarith) (Nat.cast_nonneg d)
     have hnum_le : (solubleCount ι n h X : ℝ) ≤
-        ((n : ℝ) * (3 : ℝ) ^ (d * n) + C_sm * (2 + C_eff ^ ((d : ℝ) + (d : ℝ) / 100))) *
-          X ^ ((d : ℝ) * ((n : ℝ) + 1 / 2)) := by
+        ((n : ℝ) * (3 : ℝ) ^ (d * n) + C_sm * (1 + C_Y)) * X ^ ((d : ℝ) * ((n : ℝ) + 1 / 2)) := by
       have hB : (Bad.ncard : ℝ) ≤ (n : ℝ) * (3 : ℝ) ^ (d * n) * X ^ ((d : ℝ) * ((n : ℝ) + 1 / 2)) :=
         hBad_le.trans (mul_le_mul_of_nonneg_left hpow_le1 (by positivity))
-      have hS : (Small.ncard : ℝ) ≤
-          C_sm * (2 + C_eff ^ ((d : ℝ) + (d : ℝ) / 100)) * X ^ ((d : ℝ) * ((n : ℝ) + 1 / 2)) := by
-        refine hSmall_le.trans ?_
-        have hsum : 2 * X ^ (d * n) + C_eff ^ ((d : ℝ) + (d : ℝ) / 100) * X ^ ((d : ℝ) * (403 / 100)) ≤
-            (2 + C_eff ^ ((d : ℝ) + (d : ℝ) / 100)) * X ^ ((d : ℝ) * ((n : ℝ) + 1 / 2)) := by
-          have hA := mul_le_mul_of_nonneg_left hpow_le1 (by norm_num : (0 : ℝ) ≤ 2)
-          have hB' := mul_le_mul_of_nonneg_left hpow_le2 (by positivity : (0 : ℝ) ≤ C_eff ^ ((d : ℝ) + (d : ℝ) / 100))
+      have hS : (Small.ncard : ℝ) ≤ C_sm * (1 + C_Y) * X ^ ((d : ℝ) * ((n : ℝ) + 1 / 2)) := by
+        refine hSmall.2.trans ?_
+        rw [hY_term]
+        have hsum : X ^ (d * n) + C_Y * X ^ ((9 : ℝ) / 2 * (d : ℝ)) ≤
+            (1 + C_Y) * X ^ ((d : ℝ) * ((n : ℝ) + 1 / 2)) := by
+          have hCY_nn : 0 ≤ C_Y := by positivity
+          have h2 := mul_le_mul_of_nonneg_left hpow_le2 hCY_nn
           linarith
         have hmul := mul_le_mul_of_nonneg_left hsum (le_of_lt hCsm_pos)
         linarith
       linarith
     have hden_ge : c_low * X ^ (d * (n + 1)) ≤ (formsCount ι n X : ℝ) := hclow X hX
-    have hden_pos : 0 < (formsCount ι n X : ℝ) := lt_of_lt_of_le (by positivity) hden_ge
     calc (solubleCount ι n h X : ℝ) / (formsCount ι n X : ℝ)
-        ≤ (((n : ℝ) * (3 : ℝ) ^ (d * n) + C_sm * (2 + C_eff ^ ((d : ℝ) + (d : ℝ) / 100))) *
+        ≤ (((n : ℝ) * (3 : ℝ) ^ (d * n) + C_sm * (1 + C_Y)) *
             X ^ ((d : ℝ) * ((n : ℝ) + 1 / 2))) / (c_low * X ^ (d * (n + 1))) :=
           div_le_div₀ (by positivity) hnum_le (by positivity) hden_ge
       _ = M_const * (X ^ ((d : ℝ) * ((n : ℝ) + 1 / 2)) / X ^ ((d * (n + 1) : ℕ) : ℝ)) := by
@@ -1836,7 +2424,6 @@ theorem thue_conj_degree_ge_four {K : Type} [Field K] [NumberField K]
       _ = M_const * X ^ (-((d : ℝ) / 2)) := by
           rw [← Real.rpow_sub hX_pos]
           congr 2; push_cast; ring
-  -- Conclude via squeeze theorem as `X → ∞`!
   have htend_rhs : Tendsto (fun X : ℝ => M_const * X ^ (-((d : ℝ) / 2))) atTop (nhds 0) := by
     have hpow : Tendsto (fun X : ℝ => X ^ (-((d : ℝ) / 2))) atTop (nhds 0) :=
       tendsto_rpow_neg_atTop (by positivity : (0 : ℝ) < (d : ℝ) / 2)
