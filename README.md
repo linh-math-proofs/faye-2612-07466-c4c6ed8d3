@@ -13,15 +13,15 @@
 
 **Download:** [Overview PDF](https://github.com/linh-math-proofs/faye-2612-07466-c4c6ed8d3/raw/main/OVERVIEW.pdf) · [Research Note PDF](https://github.com/linh-math-proofs/faye-2612-07466-c4c6ed8d3/raw/main/RESEARCH_NOTE.pdf) · [Preview PDFs on Zenodo](https://doi.org/10.5281/zenodo.25033790)
 
-Let K be Q or any imaginary quadratic field of arbitrary class number h_K >= 1, d = [K:Q] in {1, 2}, n >= 3, and h in O_K \ {0}. We prove the exact class-group asymptotic lim_{X -> infinity} X^{-dn} N_h(X) = e_n^{-1} sum_{d^n | h O_K} kappa_{n,K}([d]) > 0 for the number of degree-n binary forms over O_K of height at most X representing h. This resolves both Conjecture 1.1 (the fixed-h 100% conjecture for integral Hasse principle failures) and Conjecture 9.2 of Bernadette Faye (arXiv:2612.07466v1), as well as Marques's limiting-constant question (arXiv:2509.09934, Remark 3.1), without any class-number restriction. The proof uses a single 2026 input—Alpöge's sharp pointed-curve height theorem (Alpoge.SharpMordellConjecture.statement)—which simultaneously yields an optimal solution-height cap for all n >= 3 and a uniform cubic-Hessian cap |4 H_F(x_0, y_0)| << |disc(F)|^{2+epsilon} (eliminating any separate abc input), combined in degree 3 with Cayley's covariants and an O_K adaptation of Chan and Koymans's Mordell-quartic cusp estimate. The fixed-h density-zero limit N_h(X)/#F_n(X) -> 0 is verified in Lean relative to standard axioms plus Alpoge.SharpMordellConjecture.statement; the exact asymptotic, sharper tail exponents, and Faye's local-solubility equivalence are established in prose.
+Let K be Q or any imaginary quadratic field of arbitrary class number h_K >= 1, d = [K:Q] in {1, 2}, n >= 3, and h in O_K \ {0}. We prove the exact class-group asymptotic lim_{X -> infinity} X^{-dn} N_h(X) = e_n^{-1} sum_{d^n | h O_K} kappa_{n,K}([d]) > 0 for the number of degree-n binary forms over O_K of height at most X representing h. This resolves both Conjecture 1.1 (the fixed-h 100% conjecture for integral Hasse principle failures) and Conjecture 9.2 of Bernadette Faye (arXiv:2612.07466v1), as well as Marques's limiting-constant question (arXiv:2509.09934, Remark 3.1), without any class-number restriction. The proof uses a single 2026 input—Alpöge's sharp pointed-curve height theorem (Alpoge.SharpMordellConjecture.statement)—which simultaneously yields a sharp pointed-line solution-height cap for all n >= 3 and a uniform cubic-Hessian cap |4 H_F(x_0, y_0)| << |disc(F)|^{2+epsilon} (eliminating any separate abc input), combined in degree 3 with Cayley's covariants and an O_K adaptation of Chan and Koymans's Mordell-quartic cusp estimate. The fixed-h density-zero limit N_h(X)/#F_n(X) -> 0 is verified in Lean using only standard axioms (zero custom axioms), conditional on a single explicit theorem hypothesis reproducing the LineHeightWith component of Alpoge.SharpMordellConjecture.statement; the exact asymptotic, sharper tail exponents, and Faye's local-solubility equivalence are established in prose.
 
 - **Axioms.** Every verified theorem depends only on Lean's three standard axioms (`propext`, `Classical.choice`, `Quot.sound`). There is no `sorry`, no `native_decide`, and no custom axiom in any proof module (`Defs.lean`, `Solution.lean`, and helper modules); `Challenge.lean` holds `sorry` stubs by design as the challenge specification.
 - **Versions.** Lean `v4.36.0` (`leanprover/lean4:v4.36.0`) and Mathlib `fc4f59e577feb1a4956671bc04ac18aaaf8cd842`.
-- **Size.** 11 Lean modules (15,438 lines total), including the 31-line standalone specification [`Challenge.lean`](Challenge.lean).
+- **Size.** 11 Lean modules (15,634 lines total), including the 227-line standalone specification [`Challenge.lean`](Challenge.lean).
 
 ## What is proved
 
-The formal statement is fixed in [`Challenge.lean`](Challenge.lean) (31 lines, SHA-256 `4e65590251b5f58c…`), which imports only Mathlib and contains the definitions, sanity anchors, and target theorem statement(s). What a human reviewer must check is only `Challenge.lean` and the Mathlib definitions it uses; Lean's kernel checks everything else.
+The formal statement is fixed in [`Challenge.lean`](Challenge.lean) (227 lines, SHA-256 `a0024d2d63b41f89…`), which imports only Mathlib and contains the definitions, sanity anchors, and target theorem statement(s). What a human reviewer must check is only `Challenge.lean` and the Mathlib definitions it uses; Lean's kernel checks everything else.
 
 | declaration | role | module |
 |---|---|---|
@@ -37,20 +37,21 @@ The formal statement is fixed in [`Challenge.lean`](Challenge.lean) (31 lines, S
 | `Faye261207466.formsSet` | F_n(X), degree-n binary forms over O_K of height at most X |
 | `Faye261207466.solubleCount` | N_h(X), number of forms in F_n(X) representing h over O_K^2 |
 | `Faye261207466.ThueHundredPercentConjecture` | Corollary 2 limit N_h(X)/#F_n(X) -> 0 for all n >= 3 and nonzero h in O_K |
-| `Faye261207466.line_diffHeight_bound` | Pointed-line height inequality (2.3) deduced from Alpoge.SharpMordellConjecture.statement |
-| `Faye261207466.landau_inequality` | Lemma 5 (Blaschke-Landau height inequality) |
+| `Faye261207466.SharpMordell.SharpMordellLineHeight` | Explicit theorem hypothesis of main_target, reproducing verbatim the LineHeightWith component of Alpoge.SharpMordellConjecture.statement in equation (2.3) |
+| `Faye261207466.line_diffHeight_bound` | Pointed-line height inequality (2.3) deduced from the explicit hypothesis SharpMordell.SharpMordellLineHeight |
+| `Faye261207466.landau_inequality` | Lemma 5 (Blaschke-Landau inequality) |
 | `Faye261207466.high_degree_height_bound` | Effective height cap for n >= 4 (used to prove Corollary 2 for n >= 4) |
-| `Faye261207466.cubic_hessian_cap` | Cubic-Hessian cap |4 H_F(x_0, y_0)| <= C_3 |disc(F)|^{12/5} from LineHeightWith alone |
-| `Faye261207466.prop_3_1_small` | Proposition 12(1), zero-ideal small-solution bound for R_* <= |x|_infty <= R_0 |
-| `Faye261207466.prop_3_1_medium` | Proposition 12(2), zero-ideal medium-solution bound for R_0 < |x|_infty <= Y |
-| `Faye261207466.cusp_dyadic_count` | Theorem 11, O_K Chan-Koymans cusp bound for arbitrary class number h_K >= 1 |
+| `Faye261207466.cubic_hessian_cap` | Cubic-Hessian cap |4 H_F(x_0, y_0)| <= C_3 |disc(F)|^{12/5} from SharpMordell.SharpMordellLineHeight alone |
+| `Faye261207466.prop_3_1_small` | Proposition 10(1), class-number-free small-solution bound for R_* <= |x|_infty <= R_0 |
+| `Faye261207466.prop_3_1_medium` | Proposition 10(2), class-number-free medium-solution bound for R_0 < |x|_infty <= Y |
+| `Faye261207466.cusp_dyadic_count` | Theorem 9, Chan-Koymans cusp bound over O_K for arbitrary class number h_K >= 1 |
 | `Faye261207466.thue_conj_degree_ge_four` | Corollary 2 density-zero limit for n >= 4 |
 | `Faye261207466.thue_conj_degree_three` | Corollary 2 density-zero limit for n = 3 |
-| `Faye261207466.main_target` | Corollary 2 density-zero limit for all n >= 3, dispatching to n = 3 and n >= 4 |
+| `Faye261207466.main_target` | Corollary 2 density-zero limit for all n >= 3 (conditional on SharpMordell.SharpMordellLineHeight), dispatching to n = 3 and n >= 4 |
 
-**Scope:** For every number field K equal to Q or an imaginary quadratic field (degree 1, or degree 2 with no real places, arbitrary class number), every fixed embedding K -> C, every integer n >= 3, and every nonzero h in O_K, the ratio N_h(X)/#F_n(X) tends to 0 as real X tends to infinity.
+**Scope:** Conditionally on the explicit theorem hypothesis Faye261207466.SharpMordell.SharpMordellLineHeight (reproducing verbatim the LineHeightWith component of Alpoge.SharpMordellConjecture.statement in Defs.lean), for every number field K equal to Q or an imaginary quadratic field (degree 1, or degree 2 with no real places, arbitrary class number), every fixed embedding K -> C, every integer n >= 3, and every nonzero h in O_K, the ratio N_h(X)/#F_n(X) tends to 0 as real X tends to infinity.
 
-**Mechanization boundary:** The fixed-h density-zero limit N_h(X)/#F_n(X) -> 0 (Conjecture 1.1) and its complete n = 3 and n >= 4 proof branches—including the scheme-theoretic P^1_K bridge from Alpoge.SharpMordellConjecture.statement, the Blaschke-Landau inequality, the n >= 4 height cap, the cubic-Hessian cap (with no separate abc axiom), the zero-ideal small/medium-solution bounds, Cayley's syzygy, local root bounds, and the O_K Chan-Koymans cusp count—are verified in Lean relative to standard axioms plus Alpoge.SharpMordellConjecture.statement. The exact class-group asymptotic (Theorem 1), Conjecture 9.2 (Corollary 3), the sharper quantitative tail bounds of Theorem 4, and the equivalence with N_h(X)/L_h(X) -> 0 via Faye's Proposition 8.3 are proved in prose.
+**Mechanization boundary:** The fixed-h density-zero limit N_h(X)/#F_n(X) -> 0 (Conjecture 1.1) and its complete n = 3 and n >= 4 proof branches—including the scheme-theoretic P^1_K bridge threading the explicit hypothesis Faye261207466.SharpMordell.SharpMordellLineHeight (reproducing the LineHeightWith component of Alpoge.SharpMordellConjecture.statement in Defs.lean), the Blaschke-Landau inequality, the n >= 4 height cap, the cubic-Hessian cap (with no separate abc input), the class-number-free small/medium-solution bounds, Cayley's syzygy, local root bounds, and the O_K Chan-Koymans cusp count—are verified in Lean using only standard axioms (zero custom axioms). The exact class-group asymptotic (Theorem 1), Conjecture 9.2 (Corollary 3), the sharper quantitative tail bounds of Theorem 4, and the equivalence with N_h(X)/L_h(X) -> 0 via Faye's Proposition 8.3 are proved in prose.
 
 See [`REVIEW_GUIDE.md`](REVIEW_GUIDE.md) for the verbatim specification, module map, and full trust-base audit.
 
@@ -60,7 +61,7 @@ See [`REVIEW_GUIDE.md`](REVIEW_GUIDE.md) for the verbatim specification, module 
 |---|---|
 | Lean kernel & Comparator | PASS — verified with `lake build`, `leanchecker`, and `lake comparator --paranoid` (`0` `sorry` in proof modules; axioms: `propext`, `Quot.sound`, `Classical.choice`). |
 | Static anti-cheating scan | PASS (`files=11 violations=0`) — comment-stripped scan for `sorry`, `admit`, `axiom`, `native_decide`, `implemented_by`, `extern`, `unsafe`, `opaque`, `partial def`, and metaprogramming (`Challenge.lean` target stubs exempt from `sorry` only). |
-| Frozen specification digests | `Challenge.lean` `4e65590251b5f58c…`, `Defs.lean` `4c95b4cdc4210bda…` (full SHA-256 in [`REVIEW_GUIDE.md`](REVIEW_GUIDE.md)). |
+| Frozen specification digests | `Challenge.lean` `a0024d2d63b41f89…`, `Defs.lean` `4c95b4cdc4210bda…` (full SHA-256 in [`REVIEW_GUIDE.md`](REVIEW_GUIDE.md)). |
 | GitHub Actions preflight | [`.github/workflows/palomar-preflight.yml`](.github/workflows/palomar-preflight.yml) runs Palomar Mechanical Preflight on `main`. |
 | Companion computational sanity check | PASS — [`scripts/verify_alt.py`](scripts/verify_alt.py) (finite/numerical checks accompanying the paper proof, not a formal proof; requires `pip install sympy`). |
 
@@ -86,7 +87,7 @@ python3 scripts/verify_alt.py
 
 | path | what |
 |---|---|
-| [`OVERVIEW.pdf`](OVERVIEW.pdf) | Short standalone Overview of the result, obstruction, and proof mechanism |
+| [`OVERVIEW.pdf`](OVERVIEW.pdf) / [`OVERVIEW.tex`](OVERVIEW.tex) | Short standalone Overview of the result, obstruction, and proof mechanism |
 | [`RESEARCH_NOTE.pdf`](RESEARCH_NOTE.pdf) / [`RESEARCH_NOTE.tex`](RESEARCH_NOTE.tex) | Complete self-contained Research Note (PDF and LaTeX source) |
 | [`Challenge.lean`](Challenge.lean) | **Trusted specification** (standalone problem definitions, sanity anchors, and target theorem) |
 | [`Defs.lean`](Defs.lean) | Shared definitions imported by proof modules (matching the definitions in `Challenge.lean`) |

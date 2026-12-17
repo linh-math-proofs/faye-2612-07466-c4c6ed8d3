@@ -1,0 +1,60 @@
+\documentclass[11pt]{amsart}
+\usepackage[margin=0.85in]{geometry}
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{hyperref}
+\hypersetup{
+  pdftitle={Overview: Exact Asymptotics and the 100\% Conjecture for Thue Equations},
+  pdfauthor={Linh V. H. Le},
+  hidelinks
+}
+\setlength{\emergencystretch}{2em}
+\pagestyle{empty}
+
+\title{Exact Asymptotics and the $100\%$ Conjecture for Thue Equations}
+\author{Linh V. H. Le}
+\date{}
+
+\begin{document}
+\maketitle
+\thispagestyle{empty}
+\vspace{-1.6em}
+
+\noindent\textbf{Main result.}
+Let $K$ be $\mathbb{Q}$ or any imaginary quadratic field (arbitrary class number $h_K \ge 1$), $d = [K:\mathbb{Q}] \in \{1,2\}$, $n \ge 3$, and $h \in \mathcal{O}_K \setminus \{0\}$. For degree-$n$ binary forms $F \in \mathcal{O}_K[x,y]$ of height $H(F) \le X$ representing $h$ over $\mathcal{O}_K^2$, we prove the exact class-group asymptotic
+\[
+  \lim_{X \to \infty} X^{-dn} N_h(X)
+  \;=\; \frac{1}{e_n} \sum_{\mathfrak{d}^n \mid h\mathcal{O}_K} \kappa_{n,K}([\mathfrak{d}]) \;>\; 0,
+\]
+where $\kappa_{n,K}(\mathcal{C}) = \sum_{x_1\mathcal{O}_K + x_2\mathcal{O}_K = \mathfrak{d}} N(\mathfrak{d})^n \nu_K(x)$ is positive and class-invariant. Since $\#\mathcal{F}_n(X) \asymp X^{d(n+1)}$ and the locally soluble proportion $L_h(X)/\#\mathcal{F}_n(X)$ has a positive limit (Faye, Proposition~8.3), this settles Bernadette Faye's fixed-$h$ $100\%$ conjecture (Conjecture~1.1) with the sharp $X^{-d}$ decay rate, her refined asymptotic under Condition~$(\star)$ (Conjecture~9.2), and Marques's limiting-constant question over $\mathbb{Q}$.
+
+\vspace{0.35em}
+\begin{center}
+\setlength{\fboxsep}{6pt}
+\fbox{\begin{minipage}{0.95\linewidth}
+\centering
+\textbf{Single 2026 input $\longrightarrow$ uniform $O(X^{(n-1/4)d})$ tail $\longrightarrow$ exact asymptotic}\\[0.35em]
+\small
+\begin{tabular}{@{}c@{\;\;}c@{\;\;}c@{}}
+\textbf{Degree $n \ge 4$} & \textbf{Degree $n = 3$} & \textbf{Small solutions ($n \ge 3$)}\\[0.2em]
+Alp\"oge height bound on $\mathbb{P}^1_K$ & Alp\"oge bound $\Rightarrow \lvert 4H_F\rvert \ll \lvert\mathrm{disc}\,F\rvert^{2+\varepsilon}$ & $\det\gamma = h$ division\\[0.1em]
+$\Downarrow$ & $\Downarrow$ & $\Downarrow$\\[0.1em]
+$\lvert x\rvert_\infty \ll X^{\frac{2n-3}{n-2}+\varepsilon} \le X^{5/2+\varepsilon}$ & Cayley syzygy + $\mathcal{O}_K$ Chan--Koymans & class-number-free count +\\[0.1em]
+$+ \; \mathrm{disc}(F) = 0$ bound & cusp bound + uniform orbit fibers & generalized slice lemma\\[0.1em]
+$\Downarrow$ & $\Downarrow$ & $\Downarrow$\\[0.1em]
+tail $O(X^{(n-1)d})$ & tail $O(X^{(3-1/4)d})$ & limit $e_n^{-1}\!\sum \kappa_{n,K}([\mathfrak{d}])$
+\end{tabular}
+\end{minipage}}
+\end{center}
+\vspace{0.35em}
+
+\noindent\textbf{Breaking the barrier.}
+Faye's elementary congruence bounds give $o(\#\mathcal{F}_n(X))$ up to $Y = o(X^n/(\log X)^{(n-1)/d})$ (Theorem~A) and the exact $X^{dn}$ asymptotic up to $Y = o(X^{n-1}/(\log X)^{(n-1)/d})$ (Theorem~B, i.e., below $X^2$ for $n = 3$), while her Subspace-Theorem bound above $X^{n-1/2}$ (Theorems~C and~E) operates only on average over $h$, leaving arbitrarily large solutions uncontrolled pointwise. One application of Alp\"oge's sharp pointed-curve height theorem (\nolinkurl{LineHeightWith}) to $(\mathbb{P}^1_K, [x_0:y_0], V_+(F))$, refined prime by prime via a Sylvester-matrix check, caps every nondegenerate solution at $\lvert x\rvert_\infty \ll X\,\lvert\mathrm{disc}(F)\rvert^{\frac{1}{2(n-2)}+\varepsilon'} \ll X^{\frac{2n-3}{n-2}+\varepsilon}$. For $n \ge 4$ this eliminates all nondegenerate solutions above $X^{n-1.05}$. At $n = 3$, the same pointed-line bound directly yields $\lvert 4H_F(x_0, y_0)\rvert \ll \lvert\mathrm{disc}(F)\rvert^{2+\varepsilon}$, bypassing any separate $abc$ input; pairing this with an exact Hessian lower bound places $(c_4, c_6) = (4H_F, 4G_F)$ inside the cusp $0 < \lvert c_4^3 - c_6^2\rvert < B_0$, where a Minkowski-lattice adaptation of Chan--Koymans's shifted Mordell-quartic count and a uniform orbit fiber bound yield an $O(X^{(3-1/4)d})$ tail across arbitrary $h_K \ge 1$. A determinant-$h$ factorization and a generalized slice lemma then remove Condition~$(\star)$ and isolate the exact leading constant.
+
+\vspace{0.25em}
+\noindent\textbf{Trust boundary.}
+The fixed-$h$ density-zero limit $N_h(X)/\#\mathcal{F}_n(X) \to 0$ (Conjecture~1.1) is computer-checked in Lean using only standard axioms (zero custom axioms), conditional on a single explicit theorem hypothesis reproducing the \nolinkurl{LineHeightWith} component of \nolinkurl{Alpoge.SharpMordellConjecture.statement} (no separate $abc$ input). Theorem~1's exact class-group asymptotic, Conjecture~9.2, the sharp tail exponents, and the locally soluble equivalence (Faye, Proposition~8.3) are established in prose in the companion Research Note. Archive: \url{https://doi.org/10.5281/zenodo.25033790}.
+
+\vspace{0.25em}
+\noindent\footnotesize
+\emph{Key references:} B.~Faye, arXiv:2612.07466 (2026); L.~Alp\"oge, 2026 statement archive (\url{https://alpo.ge/statements_only.tar.gz}); S.~Chan and P.~Koymans, arXiv:2611.31390 (2026); S.~Akhtari and M.~Bhargava, \emph{Amer.\ J.\ Math.} \textbf{141} (2019), 283--307.
+\end{document}
