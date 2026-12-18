@@ -9,12 +9,12 @@
 ---
 ## Abstract
 
-Let $K$ be $\mathbb{Q}$ or any imaginary quadratic field of arbitrary class number $h_K \ge 1$, let $d = [K:\mathbb{Q}] \in \{1,2\}$, let $n \ge 3$, and let $h \in \mathcal{O}_K \setminus \{0\}$. We prove an exact class-group asymptotic for the number $N_h(X)$ of degree-$n$ binary forms $F \in \mathcal{O}_K[x,y]$ of height at most $X$ representing $h$ over $\mathcal{O}_K^2$:
+Let $K$ be $\mathbb{Q}$ or any imaginary quadratic field of arbitrary class number $h_K \ge 1$, let $d = [K:\mathbb{Q}] \in \{1,2\}$, let $n \ge 3$, and let $h \in \mathcal{O}_K \setminus \{0\}$. Conditionally on the pointed-line height hypothesis~(eq:line-height) (\nolinkurl{SharpMordellLineHeight}, reproducing the \nolinkurl{LineHeightWith} inequality formulated in Alp\"oge's 2026 statement archive~\cite{Alpoge}—a substantive Diophantine hypothesis which in particular implies an effective $abc$-type inequality over $\mathbb{Q}$), we prove an exact class-group asymptotic for the number $N_h(X)$ of degree-$n$ binary forms $F \in \mathcal{O}_K[x,y]$ of height at most $X$ representing $h$ over $\mathcal{O}_K^2$:
 \[
   \lim_{X \to \infty} X^{-dn} N_h(X)
   = \frac{1}{e_n} \sum_{\mathfrak{d}^n \mid h\mathcal{O}_K} \kappa_{n,K}([\mathfrak{d}]) > 0.
 \]
-This resolves both the fixed-$h$ $100\%$ conjecture (Conjecture~1.1) and the refined asymptotic conjecture (Conjecture~9.2) of Bernadette Faye (`arXiv:2612.07466v1`), as well as Marques's limiting-constant question (`arXiv:2509.09934`, Remark~3.1), without any class-number hypothesis. Our sole 2026 input is Alp\"oge's sharp pointed-curve height theorem (\nolinkurl{Alpoge.SharpMordellConjecture.statement}), which yields both a sharp pointed-line solution-height cap for all $n \ge 3$ and a uniform cubic-Hessian bound $\lvert 4 H_F(x_0, y_0)\rvert \ll \lvert \disc(F)\rvert^{2+\varepsilon}$ with no separate $abc$ input; in degree~$3$, combining this with Cayley's cubic covariants and a class-group adaptation of Chan and Koymans's Mordell-quartic cusp estimate yields a uniform power saving on large solutions. The fixed-$h$ density-zero limit $N_h(X)/\#\mathcal{F}_n(X) \to 0$ is verified in Lean using only standard axioms (zero custom axioms), conditional on a single explicit theorem hypothesis reproducing the \nolinkurl{LineHeightWith} component of \nolinkurl{Alpoge.SharpMordellConjecture.statement}; the exact asymptotic, sharper tail exponents, and Faye's local-solubility equivalence are established in prose.
+Conditionally on~(eq:line-height), this resolves both the fixed-$h$ $100\%$ conjecture (Conjecture~1.1) and the refined asymptotic conjecture (Conjecture~9.2) of Bernadette Faye (`arXiv:2612.07466v1`), as well as Marques's limiting-constant question (`arXiv:2509.09934`, Remark~3.1), without any class-number hypothesis. The single height hypothesis~(eq:line-height) yields both a sharp pointed-line solution-height cap for all $n \ge 3$ and a uniform cubic-Hessian bound $\lvert 4 H_F(x_0, y_0)\rvert \ll \lvert \disc(F)\rvert^{2+\varepsilon}$ with no separate $abc$ hypothesis; in degree~$3$, combining this with Cayley's cubic covariants and a class-group adaptation of Chan and Koymans's Mordell-quartic cusp estimate yields a uniform power saving on large solutions. The conditional fixed-$h$ density-zero limit $N_h(X)/\#\mathcal{F}_n(X) \to 0$ is verified in Lean using only standard axioms (zero custom axioms), with \nolinkurl{Faye261207466.SharpMordell.SharpMordellLineHeight} passed as an explicit theorem hypothesis; the conditional exact asymptotic, sharper tail exponents, and Faye's local-solubility equivalence are established in prose.
 
 ## Introduction and Main Results
 
@@ -24,9 +24,9 @@ Over $\Q$, Akhtari and Bhargava~\cite{AB19} proved that a positive proportion of
 \]
 and established the $100\%$ conjecture on average over $h$ when $h_K = 1$ (Theorem~E), leaving both pointwise conjectures open.
 
-The obstruction in~\cite{Faye26} is the contribution of large solutions: elementary congruence bounds yield $o(\#\F_n(X))$ up to $Y = o\bigl(X^n / (\log X)^{(n-1)/d}\bigr)$ (Theorem~A) and the exact $X^{dn}$ asymptotic up to $Y = o\bigl(X^{n-1} / (\log X)^{(n-1)/d}\bigr)$ (Theorem~B, i.e., below $X^2$ when $n = 3$), whereas Faye's Subspace-Theorem bound above $X^{n-1/2}$ (Theorems~C and~E) operates only on average over $h$, leaving arbitrarily large solutions uncontrolled pointwise. We break this barrier across all degrees $n \ge 3$ and arbitrary class number $h_K \ge 1$ using a single 2026 theorem: Alp\"oge's sharp pointed-curve height inequality~\cite{Alpoge} (\nolinkurl{Alpoge.SharpMordellConjecture.statement}). Applied once to $\mathbb{P}^1_K$ with a simple pole at the solution $[x_0 : y_0]$ and divisor $V_+(F)$ (Section~(sec:height)), it forces the sharp pointed-line height cap $\size{(x_0, y_0)} \ll X^{\frac{2n-3}{n-2}+\varepsilon}$ for every $n \ge 3$. For $n \ge 4$, this exponent is at most $5/2 + \varepsilon < n - 1$, so every nondegenerate solution lies well inside the elementary counting range.
+The obstruction in~\cite{Faye26} is the contribution of large solutions: elementary congruence bounds yield $o(\#\F_n(X))$ up to $Y = o\bigl(X^n / (\log X)^{(n-1)/d}\bigr)$ (Theorem~A) and the exact $X^{dn}$ asymptotic up to $Y = o\bigl(X^{n-1} / (\log X)^{(n-1)/d}\bigr)$ (Theorem~B, i.e., below $X^2$ when $n = 3$), whereas Faye's Subspace-Theorem bound above $X^{n-1/2}$ (Theorems~C and~E) operates only on average over $h$, leaving arbitrarily large solutions uncontrolled pointwise. We break this barrier across all degrees $n \ge 3$ and arbitrary class number $h_K \ge 1$ conditionally on a single pointed-line height hypothesis~(eq:line-height), reproducing the \nolinkurl{LineHeightWith} component of \nolinkurl{Alpoge.SharpMordellConjecture.statement} from Alp\"oge's 2026 statement archive~\cite{Alpoge} (a substantive Diophantine condition which is assumed explicitly throughout rather than proved here; see Section~(sec:height)). Applied once to $\mathbb{P}^1_K$ with a simple pole at the solution $[x_0 : y_0]$ and divisor $V_+(F)$ (Section~(sec:height)), hypothesis~(eq:line-height) forces the sharp pointed-line height cap $\size{(x_0, y_0)} \ll X^{\frac{2n-3}{n-2}+\varepsilon}$ for every $n \ge 3$. For $n \ge 4$, this exponent is at most $5/2 + \varepsilon < n - 1$, so every nondegenerate solution lies well inside the elementary counting range.
 
-At $n = 3$, the height cap reaches $X^{3+\varepsilon}$, above the $X^2$ threshold needed for an $o(X^{3d})$ tail; this $X^{3+\varepsilon}$ exponent reflects Hall's genuine extremal barrier (cubics with $Y_0 \gg X^3$ and $\abs{4H_F} \gg \abs{\disc(F)}^2$) rather than a proof artifact, so degree~$3$ cannot be closed by a pointwise height cap alone. However, the same pointed-line inequality directly bounds the cubic Hessian by $\abs{4 H_F(x_0, y_0)} \ll \abs{\disc(F)}^{2+\varepsilon}$ without any separate $abc$ input (Section~(sec:height)). In Section~(sec:cubic), Cayley's syzygy transfers large cubic solutions to integral covariant pairs $(c_4, c_6) \in \OK^2$ near the cusp $0 < \abs{c_4^3 - c_6^2} \ll \abs{\disc(F)}$, where extending Chan and Koymans's shifted Mordell-quartic estimate~\cite[Theorem~1.2]{CK26} to arbitrary imaginary quadratic rings $\OK$ and pairing it with a uniform orbit fiber bound yields a uniform power saving on large solutions. Finally, Section~(sec:asymptotic) removes~$(\star)$ via a determinant-$h$ factorization and a generalized hyperplane-slice count: a solution's content ideal $\mathfrak{d} = x_1\OK + x_2\OK$ determines the covolume of the affine hyperplane slice $F(x) = h$, so non-principal ideal classes carry genuinely distinct slice weights and replace $\tau_n(h)\kappa_{n,K}$ by the class-group sum $\sum_{\mathfrak{d}^n \mid h\OK} \kappa_{n,K}([\mathfrak{d}])$.
+At $n = 3$, the height cap reaches $X^{3+\varepsilon}$, above the $X^2$ threshold needed for an $o(X^{3d})$ tail; this $X^{3+\varepsilon}$ exponent reflects Hall's genuine extremal barrier (cubics with $Y_0 \gg X^3$ and $\abs{4H_F} \gg \abs{\disc(F)}^2$) rather than a proof artifact, so degree~$3$ cannot be closed by a pointwise height cap alone. However, the same pointed-line height hypothesis~(eq:line-height) directly bounds the cubic Hessian by $\abs{4 H_F(x_0, y_0)} \ll \abs{\disc(F)}^{2+\varepsilon}$ without any separate $abc$ hypothesis (Section~(sec:height)). In Section~(sec:cubic), Cayley's syzygy transfers large cubic solutions to integral covariant pairs $(c_4, c_6) \in \OK^2$ near the cusp $0 < \abs{c_4^3 - c_6^2} \ll \abs{\disc(F)}$, where extending Chan and Koymans's shifted Mordell-quartic estimate~\cite[Theorem~1.2]{CK26} to arbitrary imaginary quadratic rings $\OK$ and pairing it with a uniform orbit fiber bound yields a uniform power saving on large solutions. Finally, Section~(sec:asymptotic) removes~$(\star)$ via a determinant-$h$ factorization and a generalized hyperplane-slice count: a solution's content ideal $\mathfrak{d} = x_1\OK + x_2\OK$ determines the covolume of the affine hyperplane slice $F(x) = h$, so non-principal ideal classes carry genuinely distinct slice weights and replace $\tau_n(h)\kappa_{n,K}$ by the class-group sum $\sum_{\mathfrak{d}^n \mid h\OK} \kappa_{n,K}([\mathfrak{d}])$.
 
 ### Notation and statements
 
@@ -50,24 +50,24 @@ Let $K$ be $\Q$ or an imaginary quadratic field ($d = [K:\Q] \in \{1, 2\}$, arbi
 \[
   \kappa_{n,K}(\mathcal{C}) := \sum_{\substack{x \in \OK^2 \\ x_1\OK + x_2\OK = \mathfrak{d}}} N(\mathfrak{d})^n \nu_K(x)
 \]
-converges to a strictly positive real constant depending only on $n$, $K$, and $\mathcal{C}$ (independent of the representative $\mathfrak{d} \in \mathcal{C}$). Moreover, for every $h \in \OK \setminus \{0\}$,
+converges unconditionally to a strictly positive real constant depending only on $n$, $K$, and $\mathcal{C}$ (independent of the representative $\mathfrak{d} \in \mathcal{C}$). Moreover, assuming the pointed-line height hypothesis~(eq:line-height) (\nolinkurl{SharpMordellLineHeight} from~\cite{Alpoge}), for every $h \in \OK \setminus \{0\}$,
 \[
   \lim_{X \to \infty} X^{-dn} N_h(X)
   = \frac{1}{e_n} \sum_{\mathfrak{d}^n \mid h\OK} \kappa_{n,K}([\mathfrak{d}]) > 0.
 \]
 
-**Corollary (Conjecture~1.1 of Faye~\cite{Faye26}).** 
-For every $n \ge 3$, every $K \in \{\Q\} \cup \{\text{imaginary quadratic fields}\}$ (arbitrary $h_K \ge 1$), and every $h \in \OK \setminus \{0\}$,
+**Corollary (Conjecture~1.1 of Faye~\cite{Faye26}, conditional on~(eq:line-height)).** 
+Assume the pointed-line height hypothesis~(eq:line-height). For every $n \ge 3$, every $K \in \{\Q\} \cup \{\text{imaginary quadratic fields}\}$ (arbitrary $h_K \ge 1$), and every $h \in \OK \setminus \{0\}$,
 \begin{gather*}
   \lim_{X \to \infty} X^d \frac{N_h(X)}{\#\F_n(X)}
   = \frac{\covol(\OK)^{n+1}}{e_n V_K^{n+1}} \sum_{\mathfrak{d}^n \mid h\OK} \kappa_{n,K}([\mathfrak{d}]) > 0, \\
   \text{and in particular}\qquad
   \lim_{X \to \infty} \frac{N_h(X)}{\#\F_n(X)} = 0.
 \end{gather*}
-Equivalently, $\lim_{X \to \infty} N_h(X)/L_h(X) = 0$: $100\%$ of the forms $F \in \F_n(X)$ for which $F(x,y) = h$ is everywhere locally soluble have no solution in $\OK^2$.
+Equivalently, $\lim_{X \to \infty} N_h(X)/L_h(X) = 0$: conditionally on~(eq:line-height), $100\%$ of the forms $F \in \F_n(X)$ for which $F(x,y) = h$ is everywhere locally soluble have no solution in $\OK^2$.
 
-**Corollary (Conjecture~9.2 of Faye~\cite{Faye26} and Marques~\cite{Ma25}).** 
-Under Faye's Condition~$(\star)$ ($h_K = 1$ or $h \in \OK^\times$), every ideal $\mathfrak{d}$ with $\mathfrak{d}^n \mid h\OK$ is principal. Writing $\kappa_{n,K} := \kappa_{n,K}([\OK]) = \sum_{u_1\OK + u_2\OK = \OK} \nu_K(u)$ and $C_{n,K} := \covol(\OK)\sum_{u_1\OK + u_2\OK = \OK} \varphi_u(0) = \covol(\OK)^{n+1} V_K^{-(n+1)} \kappa_{n,K}$, we have for every $n \ge 3$
+**Corollary (Conjecture~9.2 of Faye~\cite{Faye26} and Marques~\cite{Ma25}, conditional on~(eq:line-height)).** 
+Assume the pointed-line height hypothesis~(eq:line-height) and Faye's Condition~$(\star)$ ($h_K = 1$ or $h \in \OK^\times$). Then every ideal $\mathfrak{d}$ with $\mathfrak{d}^n \mid h\OK$ is principal, and writing $\kappa_{n,K} := \kappa_{n,K}([\OK]) = \sum_{u_1\OK + u_2\OK = \OK} \nu_K(u)$ and $C_{n,K} := \covol(\OK)\sum_{u_1\OK + u_2\OK = \OK} \varphi_u(0) = \covol(\OK)^{n+1} V_K^{-(n+1)} \kappa_{n,K}$, we have for every $n \ge 3$
 \[
   \lim_{X \to \infty} X^{-dn} N_h(X) = e_n^{-1} \tau_n(h) \kappa_{n,K},
   \qquad
@@ -77,7 +77,7 @@ Under Faye's Condition~$(\star)$ ($h_K = 1$ or $h \in \OK^\times$), every ideal 
 The analytic engine behind Theorem~(thm:asymptotic) is the following uniform power-saving theorem.
 
 **Theorem.** 
-Let $K$ be $\Q$ or an imaginary quadratic field ($d = [K:\Q] \in \{1, 2\}$, arbitrary $h_K \ge 1$), $n \ge 3$, and $h \in \OK \setminus \{0\}$.
+Let $K$ be $\Q$ or an imaginary quadratic field ($d = [K:\Q] \in \{1, 2\}$, arbitrary $h_K \ge 1$), $n \ge 3$, and $h \in \OK \setminus \{0\}$. Part~(core:disc) is unconditional; parts~(core:height)--(core:tail) hold assuming the pointed-line height hypothesis~(eq:line-height) (\nolinkurl{SharpMordellLineHeight} from~\cite{Alpoge}).
 
 -  $\#\{F \in \F_n(X) : \disc(F) = 0\} \ll_{n,K} X^{(n-1)d}$ for all $X \ge 1$.
 
@@ -122,7 +122,7 @@ satisfies $\abs{4 H_F(x_0, y_0)} \ll_{K,h,\varepsilon} \abs{\disc(F)}^{2+\vareps
   
   \path (r1.south west) -- (r4.south east) coordinate[midway] (topmid);
   \node[box, text width=7.5cm, below=0.55cm of topmid] (alp)
-    {Alp\"oge's pointed-line height bound~(eq:line-height) on $\mathbb{P}^1_K$\\[-1pt]{\scriptsize refined prime by prime via Sylvester-matrix check}};
+    {Pointed-line height hypothesis~(eq:line-height) on $\mathbb{P}^1_K$\\[-1pt]{\scriptsize refined prime by prime via Sylvester-matrix check}};
 
   
   \path (alp.south) ++(0,-0.55) coordinate (botmid);
@@ -145,7 +145,7 @@ satisfies $\abs{4 H_F(x_0, y_0)} \ll_{K,h,\varepsilon} \abs{\disc(F)}^{2+\vareps
 
 ### Verification scope
 
-The fixed-$h$ density-zero limit $N_h(X)/\#\F_n(X) \to 0$ of Corollary~(cor:100) is formalized and independently verified in Lean using only standard axioms (zero custom axioms), conditional on a single explicit theorem hypothesis reproducing the \nolinkurl{LineHeightWith} component of \nolinkurl{Alpoge.SharpMordellConjecture.statement}. Theorem~(thm:asymptotic), Corollary~(cor:refined), the exact $X^{-d}$ rate in Corollary~(cor:100), and the sharp quantitative bounds in Theorem~(thm:core) are proved in prose below; the equivalence between $N_h(X)/\#\F_n(X) \to 0$ and $N_h(X)/L_h(X) \to 0$ relies on the positive local-solubility density proved unconditionally in~\cite[Proposition~8.3]{Faye26} and is not formalized in Lean.
+The fixed-$h$ density-zero limit $N_h(X)/\#\F_n(X) \to 0$ of Corollary~(cor:100) is formalized and independently verified in Lean using only standard axioms (zero custom axioms), conditional on the explicit pointed-line height hypothesis `\small SharpMordellLineHeight` (defined standalone in the Lean specification under \nolinkurl{Faye261207466.SharpMordell}, reproducing verbatim the \nolinkurl{LineHeightWith} component of \nolinkurl{Alpoge.SharpMordellConjecture.statement} from~\cite{Alpoge}) passed as a theorem premise to \nolinkurl{main_target}. Theorem~(thm:asymptotic), Corollary~(cor:refined), the exact $X^{-d}$ rate in Corollary~(cor:100), and the sharp quantitative bounds in Theorem~(thm:core)(core:height)--(core:tail) are established conditionally on~(eq:line-height) in prose below (whereas Theorem~(thm:core)(core:disc), Lemmas~(lem:landau), (lem:hess-lower), (lem:local-roots), and~(lem:slice), Propositions~(prop:fiber) and~(prop:small), and Theorem~(thm:cusp) are unconditional); the equivalence between $N_h(X)/\#\F_n(X) \to 0$ and $N_h(X)/L_h(X) \to 0$ relies on the positive local-solubility density proved unconditionally in~\cite[Proposition~8.3]{Faye26} and is not formalized in Lean.
 
 ### Counting conventions
 
@@ -198,12 +198,14 @@ If $E < 0$, the geometric sum is $O(1)$ and $k \ge 1$ gives $n - 2k + 1 \le n - 
 \]
 for $n \ge 3$. Summing over $1 \le i \le h_K$ and $1 \le k \le \lfloor n/2 \rfloor$ proves Theorem~(thm:core)(core:disc).
 
-We now recall our sole 2026 input, Alp\"oge's sharp pointed-curve height theorem~\cite{Alpoge} (\nolinkurl{Alpoge.SharpMordellConjecture.statement}, specialized via \nolinkurl{HeightAckermannBounds} to \nolinkurl{LineHeightWith}). Let $s \ge 1$ and $n \le s$ be integers, and set $\varepsilon_s := (s+1)^{-1}$ and $B_s := \ack(16, s+5)$. Let $L$ be a number field with $[L:\Q] \le s$, let $E/L$ be a finite extension, and let $P = (C, p_0, \Delta)$ be a genus-$0$ pointed pair over $L$. Suppose $u \in L(C)$ and a monic polynomial $f \in L[T]$ satisfy $L(u) = L(C)$, $u \notin \mathcal{O}_{C,p_0}$, and the divisibility condition that $f \mid p$ if and only if $p(u)$ vanishes on $\Delta$, with $f(T) = \prod_{i=1}^n (T - \alpha_i)$ over $E$. Then for every finite set $S$ of nonzero prime ideals of $\mathcal{O}_L$ outside which $(C, \{p_0\} \cup \Delta)$ has finite \'etale reduction,
+We now state the pointed-line height hypothesis used throughout the paper, reproducing the `\small LineHeightWith` component of \nolinkurl{Alpoge.SharpMordellConjecture.statement} (via `\small HeightAckermannBounds`) from Alp\"oge's 2026 statement archive~\cite{Alpoge}; in the companion Lean formalization it is stated verbatim as `\small SharpMordellLineHeight` inside \nolinkurl{Faye261207466.SharpMordell}. For every pair of integers $s \ge 1$ and $n \le s$, set $\varepsilon_s := (s+1)^{-1}$ and $B_s := \ack(16, s+5)$. Let $L$ be a number field with $[L:\Q] \le s$, let $E/L$ be a finite extension, and let $P = (C, p_0, \Delta)$ be a genus-$0$ pointed pair over $L$. Suppose $u \in L(C)$ and a monic polynomial $f \in L[T]$ satisfy $L(u) = L(C)$, $u \notin \mathcal{O}_{C,p_0}$, and the divisibility condition that $f \mid p$ if and only if $p(u)$ vanishes on $\Delta$, with $f(T) = \prod_{i=1}^n (T - \alpha_i)$ over $E$. The hypothesis asserts that for every finite set $S$ of nonzero prime ideals of $\mathcal{O}_L$ outside which $(C, \{p_0\} \cup \Delta)$ has finite \'etale reduction,
 \begin{equation}
   \frac{\operatorname{diffHeight}(\alpha)}{[E : L]}
   \le (1 + \varepsilon_s)\Bigl(\sum_{\mathfrak{p} \in S} \log N(\mathfrak{p}) + \log\abs{d_L}\Bigr) + B_s.
 \end{equation}
 Here $\operatorname{diffHeight}(\alpha) = \sum_{v \in M_E} \log \max_{i \neq j} \abs{\alpha_i - \alpha_j}_v$ is the unnormalized projective logarithmic Weil height over $E$, where $\abs{z}_v = \abs{\sigma_v(z)}^{n_v}$ with $n_v = [E_v : \R]$ at archimedean places $v \in M_E^\infty$ ($\sum_{v \in M_E^\infty} n_v = [E:\Q]$) and $\abs{z}_{\mathfrak{P}} = N(\mathfrak{P})^{-v_{\mathfrak{P}}(z)}$ at finite places $\mathfrak{P} \mid \mathfrak{p}$, so that $\prod_{v \in M_E} \abs{z}_v = 1$ for all $z \in E^\times$.
+
+We emphasize that~(eq:line-height) is assumed as an explicit hypothesis rather than proved in this note or cited from a refereed proof: the archive~\cite{Alpoge} supplies the formal statement, and the Lean proof passes `\small SharpMordellLineHeight` as an explicit hypothesis to \nolinkurl{main_target}. This is a substantive Diophantine condition: for instance, applying~(eq:line-height) over $L = E = \Q$ to $(\mathbb{P}^1_\Q, \infty, \{0, a, a+b\})$ for coprime positive integers $a, b$ (with affine coordinate $u$ and $S$ the primes dividing $ab(a+b)$) yields $\log(a+b) \le (1 + \varepsilon_s)\log\operatorname{rad}(ab(a+b)) + B_s$, an effective $abc$-type inequality over $\Q$. Accordingly, every theorem and corollary below that invokes~(eq:line-height) is stated conditionally on it.
 
 To apply~(eq:line-height) uniformly without branching on $y_0 = 0$, we place the simple pole at $[x_0 : y_0]$ using a linear form built directly from the identity $F(x_0, y_0) = h$; this renders every root difference a quotient of linear factors and, when $n = 3$, expresses the cubic Hessian $H_F(x_0, y_0)$ directly as a sum of squared root differences.
 
@@ -549,7 +551,7 @@ Combining Theorem~(thm:asymptotic) with $\#\F_n(X)/X^{d(n+1)} \to (V_K/\covol(\O
 
 ## Verification and Acknowledgments
 
-The language models Gemini 4 Carbon, Gemini 4 Neon, Claude Opus 5.5, and GPT-6 Luna did the heavy lifting on both the proof and the prose; the author claims no mastery of the subject. A computer-checked Lean proof of the main result is archived at <https://doi.org/10.5281/zenodo.25033790>.
+The language models Gemini 4 Carbon, Gemini 4 Neon, Claude Opus 5.5, and GPT-6 Luna did the heavy lifting on both the proof and the prose; the author claims no mastery of the subject. A computer-checked Lean proof of the conditional fixed-$h$ density-zero limit of Corollary~(cor:100) (assuming the explicit pointed-line height hypothesis~(eq:line-height)) is archived at <https://doi.org/10.5281/zenodo.25033790>.
 
 ## References
 
@@ -557,7 +559,7 @@ The language models Gemini 4 Carbon, Gemini 4 Neon, Claude Opus 5.5, and GPT-6 L
 
 - **[AB19]** S.~Akhtari and M.~Bhargava, *A positive proportion of Thue equations fail the integral Hasse principle*, Amer. J. Math. **141** (2019), no.~2, 283--307.
 
-- **[Alpoge]** L.~Alp\"oge, *Formal statements of sharp Mordell height inequalities*, 2026 statement archive, <https://alpo.ge/statements_only.tar.gz>.
+- **[Alpoge]** L.~Alp\"oge, *Formal statements of sharp Mordell height inequalities*, 2026 Lean statement archive (\nolinkurl{Alpoge.SharpMordellConjecture}), <https://alpo.ge/statements_only.tar.gz>.
 
 - **[Cayley]** A.~Cayley, *On the geometrical interpretation of the covariants of a binary cubic*, Quart. J. Pure Appl. Math. **10** (1870), 148--149.
 

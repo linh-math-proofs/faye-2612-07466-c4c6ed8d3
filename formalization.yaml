@@ -3,7 +3,7 @@ version: "v0.4"
 
 project:
   name: "Exact Asymptotics and the 100% Conjecture for Thue Equations over Q and Imaginary Quadratic Fields"
-  description: "Let K be Q or any imaginary quadratic field of arbitrary class number h_K >= 1, d = [K:Q] in 1, 2, n >= 3, and h in O_K \\ 0. We prove the exact class-group asymptotic lim_X -> infinity X^(-dn) N_h(X) = e_n^(-1) sum_d^n | h O_K kappa_n,K([d]) > 0 for the number of degree-n binary forms over O_K of height at most X representing h. This resolves both Conjecture 1.1 (the fixed-h 100% conjecture for integral Hasse principle failures) and Conjecture 9.2 of Bernadette Faye (arXiv:2612.07466v1), as well as Marques's limiting-constant question (arXiv:2509.09934, Remark 3.1), without any class-number restriction. The proof uses a single 2026 input—Alpöge's sharp pointed-curve height theorem (Alpoge.SharpMordellConjecture.statement)—which simultaneously yields a sharp pointed-line solution-height cap for all n >= 3 and a uniform cubic-Hessian cap |4 H_F(x_0, y_0)| << |disc(F)|^(2+epsilon) (eliminating any separate abc input), combined in degree 3 with Cayley's covariants and an O_K adaptation of Chan and Koymans's Mordell-quartic cusp estimate. The fixed-h density-zero limit N_h(X)/#F_n(X) -> 0 is verified in Lean using only standard axioms (zero custom axioms), conditional on a single explicit theorem hypothesis reproducing the LineHeightWith component of Alpoge.SharpMordellConjecture.statement; the exact asymptotic, sharper tail exponents, and Faye's local-solubility equivalence are established in prose."
+  description: "Let K be Q or any imaginary quadratic field of arbitrary class number h_K >= 1, d = [K:Q] in 1, 2, n >= 3, and h in O_K \\ 0. Conditionally on the pointed-line height hypothesis SharpMordellLineHeight (reproducing the LineHeightWith inequality formulated in Alpöge's 2026 statement archive, https://alpo.ge/statements_only.tar.gz — a substantive Diophantine hypothesis which in particular implies an effective abc-type inequality over Q), we prove the exact class-group asymptotic lim_X -> infinity X^(-dn) N_h(X) = e_n^(-1) sum_d^n | h O_K kappa_n,K([d]) > 0 for the number of degree-n binary forms over O_K of height at most X representing h. Conditionally on this height hypothesis, this resolves both Conjecture 1.1 (the fixed-h 100% conjecture for integral Hasse principle failures) and Conjecture 9.2 of Bernadette Faye (arXiv:2612.07466v1), as well as Marques's limiting-constant question (arXiv:2509.09934, Remark 3.1), without any class-number restriction. This single height hypothesis simultaneously yields a sharp pointed-line solution-height cap for all n >= 3 and a uniform cubic-Hessian cap |4 H_F(x_0, y_0)| << |disc(F)|^(2+epsilon) (with no separate abc hypothesis), combined in degree 3 with Cayley's covariants and an O_K adaptation of Chan and Koymans's Mordell-quartic cusp estimate (arXiv:2611.31390). The conditional fixed-h density-zero limit N_h(X)/#F_n(X) -> 0 is verified in Lean using only standard axioms (zero custom axioms), taking Faye261207466.SharpMordell.SharpMordellLineHeight (defined standalone in Challenge.lean and mirrored in Defs.lean) as an explicit theorem hypothesis; the conditional exact asymptotic, sharper tail exponents, and Faye's local-solubility equivalence are established in prose."
   authors:
     - "Linh V. H. Le"
   license: "Apache-2.0"
@@ -22,7 +22,7 @@ sources:
     type: "original-proof"
     location: "https://github.com/linh-math-proofs/faye-2612-07466-c4c6ed8d3/blob/main/RESEARCH_NOTE.pdf"
     relationship: "other"
-    note: "Accompanying self-contained mathematical note RESEARCH_NOTE.pdf at repository root."
+    note: "Accompanying self-contained mathematical note RESEARCH_NOTE.pdf at repository root proving the conditional exact class-group asymptotic and conditional density-zero limit (assuming the pointed-line height hypothesis SharpMordellLineHeight)."
     license: "Apache-2.0"
   - title: "Thue equations over Q and imaginary quadratic fields: small solutions, failures of the integral Hasse principle and the 100% conjecture on average"
     authors:
@@ -31,13 +31,32 @@ sources:
     type: "paper"
     location: "https://arxiv.org/abs/2612.07466"
     relationship: "background"
-    note: "Resolves Conjecture 1.1 (the fixed-h 100% conjecture over K in Section 1.2) and Conjecture 9.2 (the refined asymptotic in Section 9.1, together with Marques's limiting-constant question over Q in Remark 3.1 of arXiv:2509.09934) for K = Q and all imaginary quadratic fields of arbitrary class number h_K >= 1. The equivalence between N_h(X)/#F_n(X) -> 0 and N_h(X)/L_h(X) -> 0 uses Faye's unconditional positive local-solubility density in Proposition 8.3."
+    note: "Poses Conjecture 1.1 (the fixed-h 100% conjecture over K in Section 1.2) and Conjecture 9.2 (the refined asymptotic in Section 9.1, alongside Marques's limiting-constant question over Q in Remark 3.1 of arXiv:2509.09934), both resolved here conditionally on the pointed-line height hypothesis SharpMordellLineHeight for K = Q and all imaginary quadratic fields of arbitrary class number h_K >= 1. The equivalence between N_h(X)/#F_n(X) -> 0 and N_h(X)/L_h(X) -> 0 uses Faye's unconditional positive local-solubility density in Proposition 8.3."
+    license: "unknown"
+  - title: "Formal statements of sharp Mordell height inequalities"
+    authors:
+      - "Levent Alpöge"
+    id: "url:https://alpo.ge/statements_only.tar.gz"
+    type: "other"
+    location: "https://alpo.ge/statements_only.tar.gz (SharpMordellConjecture.lean, Arithmetic.SmoothCurve.LineHeightWith)"
+    relationship: "other"
+    note: "2026 Lean statement archive supplying the formulation of the explicit pointed-line height hypothesis Faye261207466.SharpMordell.SharpMordellLineHeight (reproducing verbatim the LineHeightWith component of Alpoge.SharpMordellConjecture.statement in Challenge.lean and Defs.lean, corresponding to equation (2.3) in RESEARCH_NOTE.pdf). This hypothesis is assumed explicitly by Faye261207466.main_target (not proved in this repository) and yields both the n >= 4 solution-height cap and the n = 3 cubic-Hessian cap."
+    license: "unknown"
+  - title: "Counting elliptic curves by discriminant"
+    authors:
+      - "Stephanie Chan"
+      - "Peter Koymans"
+    id: "arxiv:2611.31390"
+    type: "paper"
+    location: "https://arxiv.org/abs/2611.31390"
+    relationship: "other"
+    note: "Supplies the local root bounds (Lemma 3.1) and shifted Mordell-quartic cusp estimate (Theorem 1.2) over Z, which are adapted to O_K for arbitrary imaginary quadratic fields of class number h_K >= 1 via Minkowski approximation and ideal-class tracking in CubicCusp.lean, CubicThue.lean (cusp_dyadic_count and bulk_cusp_count), and Section 3 of RESEARCH_NOTE.pdf to bound large solutions in the degree-3 proof."
     license: "unknown"
 
 related_formalizations: []
 
 status:
-  scope: "Conditionally on the explicit theorem hypothesis Faye261207466.SharpMordell.SharpMordellLineHeight (reproducing verbatim the LineHeightWith component of Alpoge.SharpMordellConjecture.statement in Defs.lean), for every number field K equal to Q or an imaginary quadratic field (degree 1, or degree 2 with no real places, arbitrary class number), every fixed embedding K -> C, every integer n >= 3, and every nonzero h in O_K, the ratio N_h(X)/#F_n(X) tends to 0 as real X tends to infinity."
+  scope: "Conditionally on the explicit theorem hypothesis Faye261207466.SharpMordell.SharpMordellLineHeight (defined standalone in Challenge.lean and mirrored in Defs.lean, reproducing verbatim the LineHeightWith component of Alpoge.SharpMordellConjecture.statement from https://alpo.ge/statements_only.tar.gz), for every number field K equal to Q or an imaginary quadratic field (degree 1, or degree 2 with no real places, arbitrary class number), every fixed embedding K -> C, every integer n >= 3, and every nonzero h in O_K, the ratio N_h(X)/#F_n(X) tends to 0 as real X tends to infinity."
   sorry_count: 0
   sorry_in_definitions: 0
   axioms:
@@ -64,7 +83,7 @@ automation:
   notes: "The language models Gemini 4 Carbon, Gemini 4 Neon, Claude Opus 5.5, and GPT-6 Luna did the heavy lifting on the proof simplification, Lean formalization, and prose exposition. The Lean proof of Faye261207466.main_target was independently verified using only standard Lean axioms (zero custom axioms), conditional on the single explicit theorem hypothesis Faye261207466.SharpMordell.SharpMordellLineHeight (reproducing the LineHeightWith component of Alpoge.SharpMordellConjecture.statement)."
 
 fidelity:
-  divergences: "The Lean formalization verifies Corollary 2's fixed-h density-zero limit N_h(X)/#F_n(X) -> 0 using only standard Lean axioms (zero custom axioms), conditional on the explicit theorem hypothesis Faye261207466.SharpMordell.SharpMordellLineHeight (reproducing the LineHeightWith component of Alpoge.SharpMordellConjecture.statement in Defs.lean). In degree n >= 4, Lean uses an effective X^3 height cap and an O(X^{dn}) non-separable bound; in degree n = 3, Lean uses a |disc(F)|^{12/5} cubic-Hessian cap together with a fixed-delta O_{K,h,delta}(1) fiber bound (cubic_fiber_bound) and bulk cusp count (bulk_cusp_count) rather than prose Lemma 6 (exact Hessian lower bound) and uniform Proposition 7 (orbit fiber bound). The prose note additionally proves Theorem 1 (exact class-group asymptotic), Corollary 3 (Faye's Conjecture 9.2 and Marques's constant), the sharper exponents in Theorem 4 (zero-discriminant O(X^{(n-1)d}), sharp pointed-line height cap X^{(2n-3)/(n-2)+epsilon}, Hessian cap |disc(F)|^{2+epsilon}, and uniform O(X^{(n-1/4)d}) tail), and cites Faye's Proposition 8.3 externally for the equivalence with N_h(X)/L_h(X) -> 0."
+  divergences: "The Lean formalization verifies Corollary 2's conditional fixed-h density-zero limit N_h(X)/#F_n(X) -> 0 using only standard Lean axioms (zero custom axioms), taking the explicit hypothesis Faye261207466.SharpMordell.SharpMordellLineHeight (defined standalone in Challenge.lean and mirrored in Defs.lean, reproducing the LineHeightWith component of Alpoge.SharpMordellConjecture.statement) as an explicit premise of main_target. In degree n >= 4, Lean uses an effective X^3 height cap and an O(X^{dn}) non-separable bound; in degree n = 3, Lean uses a |disc(F)|^{12/5} cubic-Hessian cap together with a fixed-delta O_{K,h,delta}(1) fiber bound (cubic_fiber_bound) and bulk cusp count (bulk_cusp_count) rather than prose Lemma 6 (exact Hessian lower bound) and uniform Proposition 7 (orbit fiber bound). The prose note additionally proves, conditionally on equation (2.3), Theorem 1 (exact class-group asymptotic), Corollary 3 (Faye's Conjecture 9.2 and Marques's constant), and the sharper quantitative bounds in Theorem 4(2)-(4) (sharp pointed-line height cap X^{(2n-3)/(n-2)+epsilon}, Hessian cap |disc(F)|^{2+epsilon}, and uniform O(X^{(n-1/4)d}) tail), plus unconditionally Theorem 4(1) (zero-discriminant O(X^{(n-1)d})), and cites Faye's Proposition 8.3 externally for the equivalence with N_h(X)/L_h(X) -> 0."
 
 review:
   status: "self-assessed"
