@@ -34,7 +34,42 @@ sources:
     note: "Poses Conjecture 1.1 (the fixed-h 100% conjecture over K in Section 1.2) and Conjecture 9.2 (the refined asymptotic in Section 9.1, alongside Marques's limiting-constant question over Q in Remark 3.1 of arXiv:2509.09934), both resolved here for K = Q and all imaginary quadratic fields of arbitrary class number h_K >= 1 using the pointed-line height inequality from Alpöge et al.'s sharp Mordell theorem (imported in Lean via lsernau/abc-lean). The equivalence between N_h(X)/#F_n(X) -> 0 and N_h(X)/L_h(X) -> 0 uses Faye's positive local-solubility density in Proposition 8.3."
     license: "unknown"
 
-related_formalizations: []
+  - title: "Lean 4 proof of abc, Riemann, Vojta, and sharp Mordell height inequalities"
+    authors:
+      - "Levent Alpöge"
+    id: "url:https://math.mit.edu/~drew/alpoge-anon-claude/"
+    type: "other"
+    location: "https://math.mit.edu/~drew/alpoge-anon-claude/"
+    relationship: "background"
+    note: "2026 Lean 4 proof release establishing the sharp Mordell height inequality on curves (Theorems.sharp_mordell_discs in Luke Sernau's simplified release lsernau/abc-lean), used here to discharge the pointed-line height inequality on P^1_K. Not yet published in a peer-reviewed journal."
+    license: "unknown"
+  - title: "abc, Riemann, Vojta and related theorems, in Lean 4 (lsernau/abc-lean)"
+    authors:
+      - "Luke Sernau"
+    id: "url:https://github.com/lsernau/abc-lean"
+    type: "other"
+    location: "https://github.com/lsernau/abc-lean/tree/6b1a33c1a32933e35fb9584b09ac00f74f4eea16"
+    relationship: "background"
+    note: "Simplified single-tree Lean v4.36.0 / Mathlib v4.36.0 Apache-2.0 formalization of Alpöge et al.'s proofs, supplying Theorems.sharp_mordell_discs (imported via the Lean 4.36 module-system port linh-math-proofs/abc-lean-sharp-mordell)."
+    license: "Apache-2.0"
+  - title: "Counting elliptic curves by discriminant"
+    authors:
+      - "Stephanie Chan"
+      - "Peter Koymans"
+    id: "arxiv:2611.31390"
+    type: "paper"
+    location: "https://arxiv.org/abs/2611.31390"
+    relationship: "background"
+    note: "Supplies the shifted Mordell-quartic cusp estimate (Theorem 1.2) adapted here to imaginary quadratic rings O_K of arbitrary class number to close degree n = 3."
+    license: "unknown"
+
+related_formalizations:
+  - id: "https://github.com/lsernau/abc-lean"
+    relationship: "builds-on"
+    note: "Upstream Apache-2.0 Lean 4.36 formalization of sharp Mordell (commit 6b1a33c1a32933e35fb9584b09ac00f74f4eea16, src/Theorems/SharpMordell.lean, Theorems.sharp_mordell_discs)."
+  - id: "https://github.com/linh-math-proofs/abc-lean-sharp-mordell"
+    relationship: "builds-on"
+    note: "Pinned Solution-only Lake Git dependency (commit 31aad7951a1d171c59dde137c27361595d531c5e): minimal Lean 4.36 module-system port of the 1,087-module Theorems.SharpMordell closure from lsernau/abc-lean@6b1a33c1a32933e35fb9584b09ac00f74f4eea16 (Apache-2.0, zero changes to theorem statements)."
 
 status:
   scope: "Unconditionally (zero external hypotheses in Challenge.lean, standard Lean axioms only), for every number field K equal to Q or an imaginary quadratic field (degree 1, or degree 2 with no real places, arbitrary class number), every fixed embedding K -> C, every integer n >= 3, and every nonzero h in O_K, the ratio N_h(X)/#F_n(X) tends to 0 as real X tends to infinity."
