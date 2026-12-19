@@ -3,7 +3,7 @@ version: "v0.4"
 
 project:
   name: "Exact Asymptotics and the 100% Conjecture for Thue Equations over Q and Imaginary Quadratic Fields"
-  description: "Let K be Q or any imaginary quadratic field of arbitrary class number h_K >= 1, d = [K:Q] in 1, 2, n >= 3, and h in O_K \\ 0. Using the pointed-line height inequality deduced from Alpöge et al.'s sharp Mordell theorem (Theorems.sharp_mordell_discs, formally verified in Lean from standard axioms in Luke Sernau's simplified release lsernau/abc-lean), we prove the exact class-group asymptotic lim_X -> infinity X^(-dn) N_h(X) = e_n^(-1) sum_d^n | h O_K kappa_n,K([d]) > 0 for the number of degree-n binary forms over O_K of height at most X representing h. This resolves both Conjecture 1.1 (the fixed-h 100% conjecture for integral Hasse principle failures) and Conjecture 9.2 of Bernadette Faye (arXiv:2612.07466v1), as well as Marques's limiting-constant question (arXiv:2509.09934, Remark 3.1), without any class-number restriction. The single pointed-line height inequality simultaneously yields a sharp pointed-line solution-height cap for all n >= 3 and a uniform cubic-Hessian cap |4 H_F(x_0, y_0)| << |disc(F)|^(2+epsilon) (with no separate abc input), combined in degree 3 with Cayley's covariants and an O_K adaptation of Chan and Koymans's Mordell-quartic cusp estimate (arXiv:2611.31390). The fixed-h density-zero limit N_h(X)/#F_n(X) -> 0 (Conjecture 1.1) is unconditionally verified in Lean using only standard axioms (zero custom axioms and zero external hypotheses in Challenge.lean), importing Theorems.sharp_mordell_discs from a pinned Lean 4.36 module-system port of lsernau/abc-lean (linh-math-proofs/abc-lean-sharp-mordell); the exact asymptotic, sharper tail exponents, and Faye's local-solubility equivalence are established in prose."
+  description: "Let K be Q or an imaginary quadratic field, d = [K:Q], n >= 3, and h in O_K \\ 0. Using the pointed-line height inequality from Alpöge et al.'s sharp Mordell theorem (verified in Lean in Sernau's release), we prove lim_X -> infinity X^(-dn) N_h(X) = e_n^(-1) sum_d^n | h O_K kappa_n,K([d]) > 0 for the count N_h(X) of degree-n binary forms over O_K of height at most X representing h. This settles Faye's fixed-h 100% conjecture (Conjecture 1.1), her refined asymptotic (Conjecture 9.2), and Marques's limiting-constant question for arbitrary class number. The height bound gives a sharp solution-height cap for n >= 3 and a uniform cubic-Hessian bound with no abc input; in degree 3, Cayley's covariants and an O_K-adaptation of Chan-Koymans's cusp estimate give a power saving. The density-zero limit is unconditionally verified in Lean from standard axioms; the exact asymptotic is proved in prose."
   authors:
     - "Linh V. H. Le"
   license: "Apache-2.0"
@@ -34,42 +34,7 @@ sources:
     note: "Poses Conjecture 1.1 (the fixed-h 100% conjecture over K in Section 1.2) and Conjecture 9.2 (the refined asymptotic in Section 9.1, alongside Marques's limiting-constant question over Q in Remark 3.1 of arXiv:2509.09934), both resolved here for K = Q and all imaginary quadratic fields of arbitrary class number h_K >= 1 using the pointed-line height inequality from Alpöge et al.'s sharp Mordell theorem (imported in Lean via lsernau/abc-lean). The equivalence between N_h(X)/#F_n(X) -> 0 and N_h(X)/L_h(X) -> 0 uses Faye's positive local-solubility density in Proposition 8.3."
     license: "unknown"
 
-  - title: "Lean 4 proof of abc, Riemann, Vojta, and sharp Mordell height inequalities"
-    authors:
-      - "Levent Alpöge"
-    id: "url:https://math.mit.edu/~drew/alpoge-anon-claude/"
-    type: "other"
-    location: "https://math.mit.edu/~drew/alpoge-anon-claude/"
-    relationship: "background"
-    note: "2026 Lean 4 proof release establishing the sharp Mordell height inequality on curves (Theorems.sharp_mordell_discs in Luke Sernau's simplified release lsernau/abc-lean), used here to discharge the pointed-line height inequality on P^1_K. Not yet published in a peer-reviewed journal."
-    license: "unknown"
-  - title: "abc, Riemann, Vojta and related theorems, in Lean 4 (lsernau/abc-lean)"
-    authors:
-      - "Luke Sernau"
-    id: "url:https://github.com/lsernau/abc-lean"
-    type: "other"
-    location: "https://github.com/lsernau/abc-lean/tree/6b1a33c1a32933e35fb9584b09ac00f74f4eea16"
-    relationship: "background"
-    note: "Simplified single-tree Lean v4.36.0 / Mathlib v4.36.0 Apache-2.0 formalization of Alpöge et al.'s proofs, supplying Theorems.sharp_mordell_discs (imported via the Lean 4.36 module-system port linh-math-proofs/abc-lean-sharp-mordell)."
-    license: "Apache-2.0"
-  - title: "Counting elliptic curves by discriminant"
-    authors:
-      - "Stephanie Chan"
-      - "Peter Koymans"
-    id: "arxiv:2611.31390"
-    type: "paper"
-    location: "https://arxiv.org/abs/2611.31390"
-    relationship: "background"
-    note: "Supplies the shifted Mordell-quartic cusp estimate (Theorem 1.2) adapted here to imaginary quadratic rings O_K of arbitrary class number to close degree n = 3."
-    license: "unknown"
-
-related_formalizations:
-  - id: "https://github.com/lsernau/abc-lean"
-    relationship: "builds-on"
-    note: "Upstream Apache-2.0 Lean 4.36 formalization of sharp Mordell (commit 6b1a33c1a32933e35fb9584b09ac00f74f4eea16, src/Theorems/SharpMordell.lean, Theorems.sharp_mordell_discs)."
-  - id: "https://github.com/linh-math-proofs/abc-lean-sharp-mordell"
-    relationship: "builds-on"
-    note: "Pinned Solution-only Lake Git dependency (commit 31aad7951a1d171c59dde137c27361595d531c5e): minimal Lean 4.36 module-system port of the 1,087-module Theorems.SharpMordell closure from lsernau/abc-lean@6b1a33c1a32933e35fb9584b09ac00f74f4eea16 (Apache-2.0, zero changes to theorem statements)."
+related_formalizations: []
 
 status:
   scope: "Unconditionally (zero external hypotheses in Challenge.lean, standard Lean axioms only), for every number field K equal to Q or an imaginary quadratic field (degree 1, or degree 2 with no real places, arbitrary class number), every fixed embedding K -> C, every integer n >= 3, and every nonzero h in O_K, the ratio N_h(X)/#F_n(X) tends to 0 as real X tends to infinity."
@@ -96,10 +61,10 @@ automation:
         hardware: "Linux workstation"
       prompting_notes: "n/a"
   spend_usd: "not tracked"
-  notes: "The language models Gemini 4 Carbon, Gemini 4 Neon, Claude Opus 5.5, and GPT-6 Luna did the heavy lifting on the proof simplification, Lean formalization, module-system porting of the sharp Mordell dependency, and prose exposition. The unconditional Lean proof of Faye261207466.main_target (standalone 95-line Mathlib-only Challenge.lean) uses only the three standard Lean axioms (propext, Quot.sound, Classical.choice) and imports Theorems.sharp_mordell_discs from linh-math-proofs/abc-lean-sharp-mordell@31aad7951a1d171c59dde137c27361595d531c5e (Lean 4.36 module-system port of lsernau/abc-lean@6b1a33c1a32933e35fb9584b09ac00f74f4eea16)."
+  notes: "The language models Gemini 4 Carbon, Gemini 4 Neon, Claude Opus 5.5, and GPT-6 Luna did the heavy lifting on the proof simplification, Lean formalization, module-system porting of the sharp Mordell dependency, and prose exposition. The unconditional Lean proof of Faye261207466.main_target (standalone 94-line Mathlib-only Challenge.lean) uses only the three standard Lean axioms (propext, Quot.sound, Classical.choice) and imports Theorems.sharp_mordell_discs from linh-math-proofs/abc-lean-sharp-mordell@31aad7951a1d171c59dde137c27361595d531c5e (Lean 4.36 module-system port of lsernau/abc-lean@6b1a33c1a32933e35fb9584b09ac00f74f4eea16)."
 
 fidelity:
-  divergences: "The Lean formalization unconditionally verifies Corollary 2's fixed-h density-zero limit N_h(X)/#F_n(X) -> 0 (Faye's Conjecture 1.1) using only the three standard Lean axioms (propext, Quot.sound, Classical.choice) and a standalone 95-line Mathlib-only Challenge.lean with zero external hypotheses. Internally, SharpMordellBridge.lean discharges Faye261207466.SharpMordell.SharpMordellLineHeight from Theorems.sharp_mordell_discs in the pinned Solution-only dependency linh-math-proofs/abc-lean-sharp-mordell (commit 31aad7951a1d171c59dde137c27361595d531c5e, a Lean 4.36 module-system port of the Theorems.SharpMordell closure of Luke Sernau's Apache-2.0 lsernau/abc-lean@6b1a33c1a32933e35fb9584b09ac00f74f4eea16, formalizing Alpöge et al.'s sharp Mordell theorem). In degree n >= 4, Lean uses an effective X^3 height cap and an O(X^{dn}) non-separable bound; in degree n = 3, Lean uses a |disc(F)|^{12/5} cubic-Hessian cap together with a fixed-delta O_{K,h,delta}(1) fiber bound (cubic_fiber_bound) and bulk cusp count (bulk_cusp_count) rather than prose Lemma 6 (exact Hessian lower bound) and uniform Proposition 7 (orbit fiber bound). The prose note additionally proves Theorem 1 (exact class-group asymptotic), Corollary 3 (Faye's Conjecture 9.2 and Marques's constant), and the sharper quantitative bounds in Theorem 4(1)-(4), and cites Faye's Proposition 8.3 externally for the equivalence with N_h(X)/L_h(X) -> 0."
+  divergences: "The Lean formalization unconditionally verifies Corollary 1.2's fixed-h density-zero limit N_h(X)/#F_n(X) -> 0 (Faye's Conjecture 1.1) using only the three standard Lean axioms (propext, Quot.sound, Classical.choice) and a standalone 94-line Mathlib-only Challenge.lean with zero external hypotheses. Internally, SharpMordellBridge.lean discharges Faye261207466.SharpMordell.SharpMordellLineHeight from Theorems.sharp_mordell_discs in the pinned Solution-only dependency linh-math-proofs/abc-lean-sharp-mordell (commit 31aad7951a1d171c59dde137c27361595d531c5e, a Lean 4.36 module-system port of the Theorems.SharpMordell closure of Luke Sernau's Apache-2.0 lsernau/abc-lean@6b1a33c1a32933e35fb9584b09ac00f74f4eea16, formalizing Alpöge et al.'s sharp Mordell theorem). In degree n >= 4, Lean uses an effective X^3 height cap and an O(X^{dn}) non-separable bound; in degree n = 3, Lean uses a |disc(F)|^{12/5} cubic-Hessian cap together with a fixed-delta O_{K,h,delta}(1) fiber bound (cubic_fiber_bound) and bulk cusp count (bulk_cusp_count) rather than prose Lemma 3.1 (exact Hessian lower bound) and uniform Proposition 3.2 (orbit fiber bound). The prose note additionally proves Theorem 1.1 (exact class-group asymptotic), Corollary 1.3 (Faye's Conjecture 9.2 and Marques's constant), and the sharper quantitative bounds in Theorem 1.4(a)-(d), and cites Faye's Proposition 8.3 externally for the equivalence with N_h(X)/L_h(X) -> 0."
 
 review:
   status: "self-assessed"

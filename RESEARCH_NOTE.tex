@@ -1,17 +1,18 @@
-\documentclass[reqno,11pt]{amsart}
-\usepackage{amsmath,amssymb,amsthm,mathtools}
+\documentclass[11pt,reqno]{amsart}
+\usepackage[margin=1.25in,heightrounded]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype,amsmath,amssymb,amsthm,mathtools,booktabs,xcolor}
+\usepackage[shortlabels]{enumitem}
+\setlist[enumerate,1]{label=\textup{(\alph*)},ref=\textup{(\alph*)}}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning}
-\usepackage{hyperref}
-\hypersetup{
-  pdftitle={Exact Asymptotics and the 100\% Conjecture for Thue Equations over Q and Imaginary Quadratic Fields},
-  pdfauthor={Linh V. H. Le},
-  hidelinks
-}
-\setlength{\emergencystretch}{2em}
+\usepackage[colorlinks=true,linkcolor=blue!45!black,citecolor=green!40!black,urlcolor=blue!45!black,bookmarksnumbered=true,pdfusetitle]{hyperref}
+\allowdisplaybreaks[2]
+\clubpenalty=10000
+\widowpenalty=10000
 \numberwithin{equation}{section}
 
-\newtheorem{theorem}{Theorem}
+\newtheorem{theorem}{Theorem}[section]
 \newtheorem{lemma}[theorem]{Lemma}
 \newtheorem{proposition}[theorem]{Proposition}
 \newtheorem{corollary}[theorem]{Corollary}
@@ -43,16 +44,18 @@
 \author{Linh V. H. Le}
 \address{Unaffiliated, USA}
 \email{vhlinhle@gmail.com}
-\date{}
+\date{\today}
+\subjclass[2020]{Primary 11D59; Secondary 11D45, 11R11, 11J87, 11P21}
+\keywords{Thue equations, binary forms, integral Hasse principle, imaginary quadratic fields, arithmetic statistics, Diophantine heights, Mordell quartics}
 
 \begin{document}
 \begin{abstract}
-Let $K$ be $\mathbb{Q}$ or any imaginary quadratic field of arbitrary class number $h_K \ge 1$, let $d = [K:\mathbb{Q}] \in \{1,2\}$, let $n \ge 3$, and let $h \in \mathcal{O}_K \setminus \{0\}$. Using the pointed-line height inequality~\eqref{eq:line-height} deduced from Alp\"oge et al.'s sharp Mordell theorem (\nolinkurl{Theorems.sharp_mordell_discs}, formally verified in Lean from standard axioms in Luke Sernau's simplified release~\cite{Sernau26}), we prove an exact class-group asymptotic for the number $N_h(X)$ of degree-$n$ binary forms $F \in \mathcal{O}_K[x,y]$ of height at most $X$ representing $h$ over $\mathcal{O}_K^2$:
+Let $K$ be $\mathbb{Q}$ or an imaginary quadratic field, $d = [K:\mathbb{Q}]$, $n \ge 3$, and $h \in \mathcal{O}_K \setminus \{0\}$. Using the pointed-line height inequality from Alp\"oge et al.'s sharp Mordell theorem (verified in Lean in Sernau's release), we prove
 \[
   \lim_{X \to \infty} X^{-dn} N_h(X)
-  = \frac{1}{e_n} \sum_{\mathfrak{d}^n \mid h\mathcal{O}_K} \kappa_{n,K}([\mathfrak{d}]) > 0.
+  = \frac{1}{e_n} \sum_{\mathfrak{d}^n \mid h\mathcal{O}_K} \kappa_{n,K}([\mathfrak{d}]) > 0
 \]
-This resolves both the fixed-$h$ $100\%$ conjecture (Conjecture~1.1) and the refined asymptotic conjecture (Conjecture~9.2) of Bernadette Faye (\texttt{arXiv:2612.07466v1}), as well as Marques's limiting-constant question (\texttt{arXiv:2509.09934}, Remark~3.1), without any class-number hypothesis. The single pointed-line height bound~\eqref{eq:line-height} yields both a sharp pointed-line solution-height cap for all $n \ge 3$ and a uniform cubic-Hessian bound $\lvert 4 H_F(x_0, y_0)\rvert \ll \lvert \disc(F)\rvert^{2+\varepsilon}$ with no separate $abc$ input; in degree~$3$, combining this with Cayley's cubic covariants and a class-group adaptation of Chan and Koymans's Mordell-quartic cusp estimate yields a uniform power saving on large solutions. The fixed-$h$ density-zero limit $N_h(X)/\#\mathcal{F}_n(X) \to 0$ (Conjecture~1.1) is unconditionally verified in Lean using only standard axioms (zero custom axioms and zero external hypotheses in the standalone Mathlib-only specification), importing \nolinkurl{Theorems.sharp_mordell_discs} from a Lean~4.36 module-system port of~\cite{Sernau26}; the exact asymptotic, sharper tail exponents, and Faye's local-solubility equivalence are established in prose.
+for the count $N_h(X)$ of degree-$n$ binary forms over $\mathcal{O}_K$ of height at most $X$ representing $h$. This settles Faye's fixed-$h$ $100\%$ conjecture (Conjecture~1.1), her refined asymptotic (Conjecture~9.2), and Marques's limiting-constant question for arbitrary class number. The height bound gives a sharp solution-height cap for $n \ge 3$ and a uniform cubic-Hessian bound with no $abc$ input; in degree~$3$, Cayley's covariants and an $\mathcal{O}_K$-adaptation of Chan--Koymans's cusp estimate give a power saving. The density-zero limit is unconditionally verified in Lean from standard axioms; the exact asymptotic is proved in prose.
 \end{abstract}
 \maketitle
 
@@ -64,7 +67,7 @@ Over $\Q$, Akhtari and Bhargava~\cite{AB19} proved that a positive proportion of
 \]
 and established the $100\%$ conjecture on average over $h$ when $h_K = 1$ (Theorem~E), leaving both pointwise conjectures open.
 
-The obstruction in~\cite{Faye26} is the contribution of large solutions: elementary congruence bounds yield $o(\#\F_n(X))$ up to $Y = o\bigl(X^n / (\log X)^{(n-1)/d}\bigr)$ (Theorem~A) and the exact $X^{dn}$ asymptotic up to $Y = o\bigl(X^{n-1} / (\log X)^{(n-1)/d}\bigr)$ (Theorem~B, i.e., below $X^2$ when $n = 3$), whereas Faye's Subspace-Theorem bound above $X^{n-1/2}$ (Theorems~C and~E) operates only on average over $h$, leaving arbitrarily large solutions uncontrolled pointwise. We break this barrier across all degrees $n \ge 3$ and arbitrary class number $h_K \ge 1$ using a single pointed-line height inequality~\eqref{eq:line-height} deduced from Alp\"oge et al.'s sharp Mordell theorem (\nolinkurl{Theorems.sharp_mordell_discs} in~\cite{Sernau26}, a Lean-verified simplified release of~\cite{Alpoge}; see Section~\ref{sec:height}). Applied once to $\mathbb{P}^1_K$ with a simple pole at the solution $[x_0 : y_0]$ and divisor $V_+(F)$ (Section~\ref{sec:height}), inequality~\eqref{eq:line-height} forces the sharp pointed-line height cap $\size{(x_0, y_0)} \ll X^{\frac{2n-3}{n-2}+\varepsilon}$ for every $n \ge 3$. For $n \ge 4$, this exponent is at most $5/2 + \varepsilon < n - 1$, so every nondegenerate solution lies well inside the elementary counting range.
+The obstruction in~\cite{Faye26} is the contribution of large solutions: elementary congruence bounds yield $o(\#\F_n(X))$ up to $Y = o\bigl(X^n / (\log X)^{(n-1)/d}\bigr)$ (Theorem~A) and the exact $X^{dn}$ asymptotic up to $Y = o\bigl(X^{n-1} / (\log X)^{(n-1)/d}\bigr)$ (Theorem~B, namely below $X^2$ when $n = 3$), whereas Faye's Subspace-Theorem bound above $X^{n-1/2}$ (Theorems~C and~E) operates only on average over $h$, leaving arbitrarily large solutions uncontrolled pointwise. We break this barrier across all degrees $n \ge 3$ and arbitrary class number $h_K \ge 1$ using a single pointed-line height inequality~\eqref{eq:line-height} deduced from Alp\"oge et al.'s sharp Mordell theorem~\cite{Alpoge,Sernau26} (see Section~\ref{sec:height}). Applied once to $\mathbb{P}^1_K$ with a simple pole at the solution $[x_0 : y_0]$ and divisor $V_+(F)$ (Section~\ref{sec:height}), inequality~\eqref{eq:line-height} forces the sharp pointed-line height cap $\size{(x_0, y_0)} \ll X^{\frac{2n-3}{n-2}+\varepsilon}$ for every $n \ge 3$. For $n \ge 4$, this exponent is at most $5/2 + \varepsilon < n - 1$, so every nondegenerate solution lies well inside the elementary counting range.
 
 At $n = 3$, the height cap reaches $X^{3+\varepsilon}$, above the $X^2$ threshold needed for an $o(X^{3d})$ tail; this $X^{3+\varepsilon}$ exponent reflects Hall's genuine extremal barrier (cubics with $Y_0 \gg X^3$ and $\abs{4H_F} \gg \abs{\disc(F)}^2$) rather than a proof artifact, so degree~$3$ cannot be closed by a pointwise height cap alone. However, the same pointed-line height inequality~\eqref{eq:line-height} directly bounds the cubic Hessian by $\abs{4 H_F(x_0, y_0)} \ll \abs{\disc(F)}^{2+\varepsilon}$ without any separate $abc$ input (Section~\ref{sec:height}). In Section~\ref{sec:cubic}, Cayley's syzygy transfers large cubic solutions to integral covariant pairs $(c_4, c_6) \in \OK^2$ near the cusp $0 < \abs{c_4^3 - c_6^2} \ll \abs{\disc(F)}$, where extending Chan and Koymans's shifted Mordell-quartic estimate~\cite[Theorem~1.2]{CK26} to arbitrary imaginary quadratic rings $\OK$ and pairing it with a uniform orbit fiber bound yields a uniform power saving on large solutions. Finally, Section~\ref{sec:asymptotic} removes~$(\star)$ via a determinant-$h$ factorization and a generalized hyperplane-slice count: a solution's content ideal $\mathfrak{d} = x_1\OK + x_2\OK$ determines the covolume of the affine hyperplane slice $F(x) = h$, so non-principal ideal classes carry genuinely distinct slice weights and replace $\tau_n(h)\kappa_{n,K}$ by the class-group sum $\sum_{\mathfrak{d}^n \mid h\OK} \kappa_{n,K}([\mathfrak{d}])$.
 
@@ -82,7 +85,7 @@ Set $e_n = \#\{\zeta \in \OK^\times : \zeta^n = 1\}$ and $\tau_n(h) = \#\{\mathf
 \[
   \nu_K(x) := \frac{\vol_{dn}(D^{n+1} \cap W_x)}{\covol(\OK)^n \norm{w(x)}^d} = \frac{V_K^{n+1} \varphi_x(0)}{\covol(\OK)^n},
 \]
-where $\varphi_x$ is the density of $\sum_{i=0}^n w_i(x) U_i$ for independent uniform random variables $U_0, \dots, U_n$ on $D$.
+where $\varphi_x$ is the density of $\sum_{i=0}^n w_i(x) U_i$ for independent uniform variables $U_0, \dots, U_n$ on $D$.
 
 \begin{theorem}\label{thm:asymptotic}
 Let $K$ be $\Q$ or an imaginary quadratic field ($d = [K:\Q] \in \{1, 2\}$, arbitrary $h_K \ge 1$) and let $n \ge 3$. For every ideal class $\mathcal{C} \in \Cl(K)$ and any nonzero integral ideal $\mathfrak{d} \in \mathcal{C}$, the series
@@ -97,14 +100,14 @@ converges to a strictly positive real constant depending only on $n$, $K$, and $
 \end{theorem}
 
 \begin{corollary}[Conjecture~1.1 of Faye~\cite{Faye26}]\label{cor:100}
-For every $n \ge 3$, every $K \in \{\Q\} \cup \{\text{imaginary quadratic fields}\}$ (arbitrary $h_K \ge 1$), and every $h \in \OK \setminus \{0\}$,
+For every $n \ge 3$, every field $K$ equal to $\Q$ or an imaginary quadratic field (of arbitrary class number $h_K \ge 1$), and every $h \in \OK \setminus \{0\}$,
 \begin{gather*}
   \lim_{X \to \infty} X^d \frac{N_h(X)}{\#\F_n(X)}
   = \frac{\covol(\OK)^{n+1}}{e_n V_K^{n+1}} \sum_{\mathfrak{d}^n \mid h\OK} \kappa_{n,K}([\mathfrak{d}]) > 0, \\
   \text{and in particular}\qquad
   \lim_{X \to \infty} \frac{N_h(X)}{\#\F_n(X)} = 0.
 \end{gather*}
-Equivalently, $\lim_{X \to \infty} N_h(X)/L_h(X) = 0$: $100\%$ of the forms $F \in \F_n(X)$ for which $F(x,y) = h$ is everywhere locally soluble have no solution in $\OK^2$.
+Equivalently, $\lim_{X \to \infty} N_h(X)/L_h(X) = 0$: that is, $100\%$ of the forms $F \in \F_n(X)$ for which $F(x,y) = h$ is everywhere locally soluble have no solution in $\OK^2$.
 \end{corollary}
 
 \begin{corollary}[Conjecture~9.2 of Faye~\cite{Faye26} and Marques~\cite{Ma25}]\label{cor:refined}
@@ -116,7 +119,7 @@ Assume Faye's Condition~$(\star)$ ($h_K = 1$ or $h \in \OK^\times$). Then every 
 \]
 \end{corollary}
 
-The analytic engine behind Theorem~\ref{thm:asymptotic} is the following uniform power-saving theorem.
+The analytic engine behind Theorem~\ref{thm:asymptotic} is the following uniform power-saving theorem (summarized in Figure~\ref{fig:pipeline}).
 
 \begin{theorem}\label{thm:core}
 Let $K$ be $\Q$ or an imaginary quadratic field ($d = [K:\Q] \in \{1, 2\}$, arbitrary $h_K \ge 1$), $n \ge 3$, and $h \in \OK \setminus \{0\}$. Then:
@@ -158,7 +161,7 @@ satisfies $\abs{4 H_F(x_0, y_0)} \ll_{K,h,\varepsilon} \abs{\disc(F)}^{2+\vareps
   \node[reg, text width=2.6cm, right=0.18cm of r2] (r3)
     {$(R_0, X^{n-1.05}]$\\[-1pt]{\scriptsize divisor count}\\[-1pt]{\scriptsize $O(X^{(n-0.025)d})$}};
   \node[reg, text width=2.5cm, right=0.18cm of r3, fill=black!5] (r4)
-    {$> X^{n-1.05}$\\[-1pt]{\scriptsize Theorem~\ref{thm:core}\eqref{core:tail}}\\[-1pt]{\scriptsize $O(X^{(n-1/4)d})$}};
+    {$> X^{n-1.05}$\\[-1pt]{\scriptsize Theorem~\ref{thm:core}\ref{core:tail}}\\[-1pt]{\scriptsize $O(X^{(n-1/4)d})$}};
 
   % Middle: pointed-line height inequality governing the large-solution tail
   \path (r1.south west) -- (r4.south east) coordinate[midway] (topmid);
@@ -169,7 +172,7 @@ satisfies $\abs{4 H_F(x_0, y_0)} \ll_{K,h,\varepsilon} \abs{\disc(F)}^{2+\vareps
   \path (alp.south) ++(0,-0.55) coordinate (botmid);
   \node[box, text width=4.95cm, anchor=north east] (ge4) at ([xshift=-0.2cm]botmid)
     {\textbf{Degree $n \ge 4$}\\[1pt]
-     $\size{x_0} \ll X^{\frac{2n-3}{n-2}+\varepsilon} \le X^{5/2+\varepsilon}$\\[1pt]
+     $\size{(x_0, y_0)} \ll X^{\frac{2n-3}{n-2}+\varepsilon} \le X^{5/2+\varepsilon}$\\[1pt]
      {\scriptsize $+\;\disc(F)=0$ bound $\Rightarrow$ tail $O(X^{(n-1)d})$}};
   \node[box, text width=5.45cm, anchor=north west] (eq3) at ([xshift=0.2cm]botmid)
     {\textbf{Degree $n = 3$}\\[1pt]
@@ -185,9 +188,9 @@ satisfies $\abs{4 H_F(x_0, y_0)} \ll_{K,h,\varepsilon} \abs{\disc(F)}^{2+\vareps
 \end{figure}
 
 \subsection*{Verification scope}
-The fixed-$h$ density-zero limit $N_h(X)/\#\F_n(X) \to 0$ of Corollary~\ref{cor:100} (Faye's Conjecture~1.1) is formalized and verified \textbf{unconditionally} in Lean using only the three standard axioms (\texttt{propext}, \texttt{Quot.sound}, \texttt{Classical.choice}), against a standalone 95-line Mathlib-only formal specification (zero external hypotheses). Internally, the Lean proof discharges the pointed-line height bound~\eqref{eq:line-height} (\nolinkurl{SharpMordell.SharpMordellLineHeight}) directly from \nolinkurl{Theorems.sharp_mordell_discs}, imported via a pinned Solution-only Git dependency (\nolinkurl{linh-math-proofs/abc-lean-sharp-mordell}, a Lean~4.36 module-system port of the \nolinkurl{Theorems.SharpMordell} closure of Luke Sernau's Apache-2.0 release~\cite{Sernau26} of Alp\"oge et al.~\cite{Alpoge}).
+The fixed-$h$ density-zero limit $N_h(X)/\#\F_n(X) \to 0$ of Corollary~\ref{cor:100} (Faye's Conjecture~1.1) is formalized and verified \textbf{unconditionally} in Lean using only the three standard axioms (\texttt{propext}, \texttt{Quot.sound}, \texttt{Classical.choice}), against a standalone 94-line Mathlib-only formal specification with zero external hypotheses. Internally, the Lean proof discharges the pointed-line height bound~\eqref{eq:line-height} directly from a pinned Lean~4.36 module-system port of the sharp Mordell closure in Luke Sernau's Apache-2.0 release~\cite{Sernau26} of Alp\"oge et al.~\cite{Alpoge}.
 
-Theorem~\ref{thm:asymptotic}, Corollary~\ref{cor:refined}, the exact $X^{-d}$ rate in Corollary~\ref{cor:100}, and the sharp quantitative bounds in Theorem~\ref{thm:core}\eqref{core:height}--\eqref{core:tail} are established in prose below using~\eqref{eq:line-height} (noting that~\cite{Alpoge,Sernau26} are 2026 Lean-verified formal artifacts not yet published in a peer-reviewed journal); Theorem~\ref{thm:core}\eqref{core:disc}, Lemmas~\ref{lem:landau}, \ref{lem:hess-lower}, \ref{lem:local-roots}, and~\ref{lem:slice}, Propositions~\ref{prop:fiber} and~\ref{prop:small}, and Theorem~\ref{thm:cusp} do not invoke~\eqref{eq:line-height}. The equivalence between $N_h(X)/\#\F_n(X) \to 0$ and $N_h(X)/L_h(X) \to 0$ relies on the positive local-solubility density proved in~\cite[Proposition~8.3]{Faye26} and is not formalized in Lean.
+Theorem~\ref{thm:asymptotic}, Corollary~\ref{cor:refined}, the exact $X^{-d}$ rate in Corollary~\ref{cor:100}, and the sharp quantitative bounds in Theorem~\ref{thm:core}\ref{core:height}--\ref{core:tail} are established in prose below using~\eqref{eq:line-height} (noting that~\cite{Alpoge,Sernau26} are 2026 Lean-verified formal artifacts not yet published in a peer-reviewed journal); Theorem~\ref{thm:core}\ref{core:disc}, Lemmas~\ref{lem:landau}, \ref{lem:hess-lower}, \ref{lem:local-roots}, and~\ref{lem:slice}, Propositions~\ref{prop:fiber} and~\ref{prop:small}, and Theorem~\ref{thm:cusp} do not invoke~\eqref{eq:line-height}. The equivalence between $N_h(X)/\#\F_n(X) \to 0$ and $N_h(X)/L_h(X) \to 0$ relies on the positive local-solubility density proved in~\cite[Proposition~8.3]{Faye26} and is not formalized in Lean.
 
 \subsection*{Counting conventions}
 Every nonzero $z \in \OK$ satisfies $N(z) = \abs{z}^d \ge 1$ and hence $\abs{z} \ge 1$. Fix once and for all nonzero integral ideal-class representatives $\mathfrak{a}_1, \dots, \mathfrak{a}_{h_K} \subseteq \OK$, and set $m_i := N(\mathfrak{a}_i) \in \Z_{\ge 1}$ and $M_K := \max_{1 \le i \le h_K} m_i$ ($M_\Q = 1$). Extending Faye's packing lemma~\cite[Lemma~2.1]{Faye26} from principal ideals to arbitrary ideals, any coset of a nonzero ideal $\mathfrak{b} \subseteq \OK$ has pairwise separation at least $N(\mathfrak{b})^{1/d}$ and therefore meets $D(r)$ in at most $(2r N(\mathfrak{b})^{-1/d} + 1)^d$ points for $r \ge 0$; we also recall $N_K(X) = (V_K/\covol(\OK)) X^d (1 + o(1))$~\cite[eq.~(2)]{Faye26} and write $\tau_K(\mathfrak{a})$ and $\omega(\mathfrak{a})$ for the number of ideal divisors and distinct prime ideal factors of a nonzero ideal $\mathfrak{a} \subseteq \OK$.
@@ -197,7 +200,7 @@ Every nonzero $z \in \OK$ satisfies $N(z) = \abs{z}^d \ge 1$ and hence $\abs{z} 
 To bound both the zero-discriminant locus and the projective leading factor of any binary form without assuming $a_0 \neq 0$, we use an algebraic homogeneous form of Landau's inequality~\cite{Lan05}.
 
 \begin{lemma}[Blaschke--Landau inequality]\label{lem:landau}
-Every nonzero binary form $G(x,y) = \sum_{r=0}^m g_r x^{m-r} y^r = c_G \prod_{j=1}^m (\gamma_j x - \delta_j y) \in \C[x,y] \setminus \{0\}$ of degree $m \ge 0$, normalized with $\abs{\gamma_j}^2 + \abs{\delta_j}^2 = 1$ for all $j$, satisfies
+Every nonzero binary form $G \in \C[x,y]$ of degree $m \ge 0$, written $G(x,y) = \sum_{r=0}^m g_r x^{m-r} y^r$ and factored as $c_G \prod_{j=1}^m (\gamma_j x - \delta_j y)$ with $\abs{\gamma_j}^2 + \abs{\delta_j}^2 = 1$ for all $j$, satisfies
 \begin{equation}\label{eq:landau}
   2^{-m/2} H(G) \le \abs{c_G} \le 2^{m/2} \sqrt{m+1}\, H(G).
 \end{equation}
@@ -225,12 +228,12 @@ Multiplying unit-norm factorizations of $P_1$ and $Q_1$ gives $\abs{c_{P_1^2 Q_1
 
 A routine codimension-$1$ hypersurface bound for $\disc(F) = 0$ (such as Schwartz--Zippel~\cite[eq.~(4)]{Faye26}) gives only $O(X^{dn})$, which has the same order as the $X^{dn}$ main term of Theorem~\ref{thm:asymptotic} and would overwhelm it. Factoring out the repeated factor in $K[x,y]$ and clearing denominators via ideal-class representatives saves a full power of $X^d$.
 
-\begin{proof}[Proof of Theorem~\ref{thm:core}\eqref{core:disc}]
+\begin{proof}[Proof of Theorem~\ref{thm:core}\ref{core:disc}]
 The zero form contributes $1 \le X^{(n-1)d}$. For any nonzero $F \in \F_n(X)$ with $\disc(F) = 0$, since $\operatorname{char} K = 0$ we may factor $F = P^2 Q$ in $K[x,y]$ for nonzero homogeneous forms $P, Q \in K[x,y]$ of degrees $k \in \{1, \dots, \lfloor n/2 \rfloor\}$ and $n - 2k$.
 
 To clear denominators integrally, let $c(A)$ denote the fractional $\OK$-ideal generated by the coefficients of a nonzero $A \in K[x,y]$. Choose $i \in \{1, \dots, h_K\}$ and $\beta \in K^\times$ with $\beta c(P) = \mathfrak{a}_i$, and set $P_1 := \beta P$ and $Q_1 := m_i^2 \beta^{-2} Q$. By Gauss's lemma for the fractional content ideal $c(\cdot)$, we have $c(P_1) = \mathfrak{a}_i \subseteq \OK$ and $\mathfrak{a}_i^2 c(\beta^{-2} Q) = c(F) \subseteq \OK$; since $m_i \OK \subseteq \mathfrak{a}_i$, it follows that $c(Q_1) \subseteq m_i^2 \mathfrak{a}_i^{-2} \subseteq \OK$. Hence $P_1, Q_1 \in \OK[x,y] \setminus \{0\}$ satisfy $m_i^2 F = P_1^2 Q_1$, which uniquely determines $F$ from $(i, k, P_1, Q_1)$.
 
-Put $C_{n,K} := 2^n \sqrt{n+1}\, M_K^2 \ge 16$. By~\eqref{eq:factor-height}, $H(P_1)^2 H(Q_1) \le C_{n,K} X$, and since $H(P_1), H(Q_1) \ge 1$, we have $1 \le H(P_1) \le (C_{n,K} X)^{1/2}$. Fix $i$ and $k$, and partition $H(P_1)$ into dyadic intervals $R \le H(P_1) < 2R$ with $R = 2^j$ and $0 \le j \le J := \lfloor \frac{1}{2}\log_2(C_{n,K} X) \rfloor$. Since $2R \ge 2$ and $C_{n,K} X/R^2 \ge 1$, there are at most $N_K(2R)^{k+1} \ll_{n,K} R^{(k+1)d}$ choices of $P_1$ and $N_K(C_{n,K} X / R^2)^{n-2k+1} \ll_{n,K} (X/R^2)^{(n-2k+1)d}$ choices of $Q_1$. Summing over $0 \le j \le J$ gives
+Put $C_{n,K} := 2^n \sqrt{n+1}\, M_K^2 \ge 16$. From~\eqref{eq:factor-height} we obtain $H(P_1)^2 H(Q_1) \le C_{n,K} X$, and since $H(P_1), H(Q_1) \ge 1$, we have $1 \le H(P_1) \le (C_{n,K} X)^{1/2}$. Fix $i$ and $k$, and partition $H(P_1)$ into dyadic intervals $R \le H(P_1) < 2R$ with $R = 2^j$ and $0 \le j \le J := \lfloor \frac{1}{2}\log_2(C_{n,K} X) \rfloor$. Since $2R \ge 2$ and $C_{n,K} X/R^2 \ge 1$, there are at most $N_K(2R)^{k+1} \ll_{n,K} R^{(k+1)d}$ choices of $P_1$, and at most $N_K(C_{n,K} X / R^2)^{n-2k+1}$, hence $\ll_{n,K} (X/R^2)^{(n-2k+1)d}$, choices of $Q_1$. Summing over $0 \le j \le J$ gives
 \[
   \ll_{n,K} X^{(n - 2k + 1)d} \sum_{j=0}^J 2^{j E d}, \qquad E := 5k - 2n - 1 \in \Z.
 \]
@@ -239,21 +242,21 @@ If $E < 0$, the geometric sum is $O(1)$ and $k \ge 1$ gives $n - 2k + 1 \le n - 
   \Bigl(n - 2k + 1 + \frac{5k - 2n - 1}{2}\Bigr)d
   = \frac{k + 1}{2} d \le \frac{n + 2}{4} d \le \Bigl(n - \frac{7}{4}\Bigr)d < (n - 1)d
 \]
-for $n \ge 3$. Summing over $1 \le i \le h_K$ and $1 \le k \le \lfloor n/2 \rfloor$ proves Theorem~\ref{thm:core}\eqref{core:disc}.
+for $n \ge 3$. Summing over $1 \le i \le h_K$ and $1 \le k \le \lfloor n/2 \rfloor$ proves Theorem~\ref{thm:core}\ref{core:disc}.
 \end{proof}
 
-We now state the pointed-line height inequality used throughout the paper, deduced from Alp\"oge et al.'s sharp Mordell theorem~\cite{Alpoge,Sernau26} (specifically \nolinkurl{Theorems.sharp_mordell_discs} in Luke Sernau's Lean~4.36 formalization~\cite{Sernau26}, matching the \texttt{\small LineHeightWith} component of \nolinkurl{Alpoge.SharpMordellConjecture.statement}). For every pair of integers $s \ge 1$ and $n \le s$, set $\varepsilon_s := (s+1)^{-1}$ and $B_s := \ack(16, s+5)$. Let $L$ be a number field with $[L:\Q] \le s$, let $E/L$ be a finite extension, and let $P = (C, p_0, \Delta)$ be a genus-$0$ pointed pair over $L$. Suppose $u \in L(C)$ and a monic polynomial $f \in L[T]$ satisfy $L(u) = L(C)$, $u \notin \mathcal{O}_{C,p_0}$, and the divisibility condition that $f \mid p$ if and only if $p(u)$ vanishes on $\Delta$, with $f(T) = \prod_{i=1}^n (T - \alpha_i)$ over $E$. Then for every finite set $S$ of nonzero prime ideals of $\mathcal{O}_L$ outside which $(C, \{p_0\} \cup \Delta)$ has finite \'etale reduction,
+We now state the pointed-line height inequality used throughout the paper, deduced from the genus-$0$ case of Alp\"oge et al.'s sharp Mordell theorem~\cite{Alpoge,Sernau26}. For every pair of integers $s \ge 1$ and $n \le s$, set $\varepsilon_s := (s+1)^{-1}$ and $B_s := \ack(16, s+5)$, where $\ack$ denotes the Ackermann function. Let $L$ be a number field with $[L:\Q] \le s$, let $E/L$ be a finite extension, and let $P = (C, p_0, \Delta)$ be a genus-$0$ pointed pair over $L$. Suppose $u \in L(C)$ and a monic polynomial $f \in L[T]$ satisfy $L(u) = L(C)$, $u \notin \mathcal{O}_{C,p_0}$, and the divisibility condition that $f \mid p$ if and only if $p(u)$ vanishes on $\Delta$, with $f(T) = \prod_{i=1}^n (T - \alpha_i)$ over $E$. Then for every finite set $S$ of nonzero prime ideals of $\mathcal{O}_L$ outside which $(C, \{p_0\} \cup \Delta)$ has finite \'etale reduction,
 \begin{equation}\label{eq:line-height}
   \frac{\operatorname{diffHeight}(\alpha)}{[E : L]}
   \le (1 + \varepsilon_s)\Bigl(\sum_{\mathfrak{p} \in S} \log N(\mathfrak{p}) + \log\abs{d_L}\Bigr) + B_s.
 \end{equation}
 Here $\operatorname{diffHeight}(\alpha) = \sum_{v \in M_E} \log \max_{i \neq j} \abs{\alpha_i - \alpha_j}_v$ is the unnormalized projective logarithmic Weil height over $E$, where $\abs{z}_v = \abs{\sigma_v(z)}^{n_v}$ with $n_v = [E_v : \R]$ at archimedean places $v \in M_E^\infty$ ($\sum_{v \in M_E^\infty} n_v = [E:\Q]$) and $\abs{z}_{\mathfrak{P}} = N(\mathfrak{P})^{-v_{\mathfrak{P}}(z)}$ at finite places $\mathfrak{P} \mid \mathfrak{p}$, so that $\prod_{v \in M_E} \abs{z}_v = 1$ for all $z \in E^\times$.
 
-In the companion Lean formalization,~\eqref{eq:line-height} (\nolinkurl{Faye261207466.SharpMordell.SharpMordellLineHeight}) is not an axiom or hypothesis: the bridge module \nolinkurl{SharpMordellBridge} derives it directly from \nolinkurl{Theorems.sharp_mordell_discs} in the imported Lean~4.36 module-system port of~\cite{Sernau26} (using only the three standard Lean axioms), by translating the genus-$0$ divisor bound of \nolinkurl{Pair.DiscLe} via $P.\mathrm{genus} = 0$, $P.\mathrm{degree} = n \le s$, $P.\mathrm{bad} \subseteq S$, and $[L:\Q]\cdot \ack(6, s+2) \le \ack(16, s+5)$. For transparency regarding external literature status, we note that~\cite{Alpoge,Sernau26} are 2026 Lean-checked formal proof releases rather than refereed journal articles.
+In the companion Lean formalization,~\eqref{eq:line-height} is not an axiom or external hypothesis: it is derived directly from the sharp Mordell discriminant bound in the imported Lean~4.36 module-system port of~\cite{Sernau26} (using only the three standard Lean axioms) by specializing to genus~$0$, degree $n \le s$, bad-reduction locus contained in $S$, and $[L:\Q]\cdot \ack(6, s+2) \le \ack(16, s+5)$. For transparency regarding external literature status, we note that~\cite{Alpoge,Sernau26} are 2026 Lean-checked formal proof releases rather than refereed journal articles.
 
 To apply~\eqref{eq:line-height} uniformly without branching on $y_0 = 0$, we place the simple pole at $[x_0 : y_0]$ using a linear form built directly from the identity $F(x_0, y_0) = h$; this renders every root difference a quotient of linear factors and, when $n = 3$, expresses the cubic Hessian $H_F(x_0, y_0)$ directly as a sum of squared root differences.
 
-\begin{proof}[Proof of Theorem~\ref{thm:core}\eqref{core:height}--\eqref{core:hess}]
+\begin{proof}[Proof of Theorem~\ref{thm:core}\ref{core:height}--\ref{core:hess}]
 Fix an integer $s \ge \max(n, 2, \lceil 4/\varepsilon \rceil)$ so that $\varepsilon_s = (s+1)^{-1} \le \varepsilon/4$ and $d \le 2 \le s$. Let $F(x,y) = \sum_{i=0}^n a_i x^{n-i} y^i \in \F_n(X)$ satisfy $\disc(F) \neq 0$, and let $(x_0, y_0) \in \OK^2$ satisfy $F(x_0, y_0) = h \neq 0$, so $Y_0 := \size{(x_0, y_0)} \ge 1$.
 
 Consider the pointed pair $P = (\mathbb{P}^1_K,\; p_0 = [x_0 : y_0],\; \Delta = V_+(F))$, where $p_0 \notin \Delta$ since $F(x_0, y_0) = h \neq 0$. Setting $s_0 := \sum_{i=0}^{n-1} a_i x_0^{n-1-i} y_0^i \in \OK$ and $r_0 := -a_n y_0^{n-1} \in \OK$ gives $x_0 s_0 - y_0 r_0 = F(x_0, y_0) = h \neq 0$. Thus the fractional linear map
@@ -268,7 +271,7 @@ Next we verify good \'etale reduction outside the finite set $S$ of nonzero prim
 
 Consequently, the closed subscheme $Z = V_+(H^*) \subset \mathbb{P}^1_{\mathcal{O}}$ is locally cut out by a non-zero-divisor modulo $\mathfrak{p}$ (hence flat over the DVR $\mathcal{O}$) and is proper with $n+1$ simple geometric points on both fibers. Thus $Z$ is finite \'etale over $\Spec \mathcal{O}$ with generic fiber $\{p_0\} \cup \Delta$, so $P$ has finite \'etale reduction outside $S$, and~\eqref{eq:line-height} applies with $L = K$.
 
-Since $y_0 \delta_i - x_0 \gamma_i = -L_i(x_0, y_0) \neq 0$, evaluating $u$ at $Q_i$ gives $\tilde{\alpha}_i = -(s_0 \delta_i - r_0 \gamma_i)/(h L_i(x_0, y_0))$. Subtracting and using $x_0 s_0 - y_0 r_0 = h$ cancels $h$ from the numerator, yielding
+Since $y_0 \delta_i - x_0 \gamma_i = -L_i(x_0, y_0) \neq 0$, evaluating $u$ at the root $Q_i$ gives $\tilde{\alpha}_i = -(s_0 \delta_i - r_0 \gamma_i)/(h L_i(x_0, y_0))$. Subtracting and using $x_0 s_0 - y_0 r_0 = h$ cancels $h$ from the numerator, yielding
 \begin{equation}\label{eq:root-diff}
   \tilde{\alpha}_i - \tilde{\alpha}_j = \frac{\gamma_i \delta_j - \gamma_j \delta_i}{L_i(x_0, y_0) L_j(x_0, y_0)},
   \qquad
@@ -310,7 +313,7 @@ Next, for any $\mathfrak{p}$ (whether $\mathfrak{p} \nmid n h$ with $e \ge n - 1
 \end{equation}
 When $\mathfrak{p} \nmid n h$ and $e \ge n - 1 \ge 2$ (as $n \ge 3$), we have $1 + \frac{e}{n(n-1)} < e$, so $D_{\mathfrak{p}} \le (1 + \varepsilon_s) e \log N(\mathfrak{p})$. When $\mathfrak{p} \mid n h$, we have $D_{\mathfrak{p}} \le \bigl(1 + \varepsilon_s + \frac{e}{n(n-1)}\bigr)\log N(\mathfrak{p}) \le (1 + \varepsilon_s)(1 + e)\log N(\mathfrak{p})$.
 
-Summing over all primes $\mathfrak{p}$ into~\eqref{eq:line-height} and using $\sum_{\mathfrak{p}} e \log N(\mathfrak{p}) = \log N(\disc(F)) = d \log \abs{\disc(F)}$, we divide by $d \in \{1, 2\}$ (which cancels identically on the main term) to obtain a constant $C_* = C_*(n, K, h, \varepsilon) > 0$ such that
+Summing over all primes $\mathfrak{p}$ into~\eqref{eq:line-height} and using $\sum_{\mathfrak{p}} e \log N(\mathfrak{p}) = \log N(\disc(F))$, which equals $d \log \abs{\disc(F)}$, we divide by $d \in \{1, 2\}$ (canceling $d$ identically on the main term) to obtain a constant $C_* = C_*(n, K, h, \varepsilon) > 0$ such that
 \begin{equation}\label{eq:Minfty}
   M_\infty \le C_*\,\abs{\disc(F)}^{1 + \varepsilon_s} \le C_*\,\abs{\disc(F)}^{1 + \varepsilon/4}.
 \end{equation}
@@ -320,9 +323,9 @@ When $n = 3$, combining~\eqref{eq:cubic-hess-diff} and~\eqref{eq:Minfty} immedia
   &= 2\abs{h}^2 \Bigl\lvert \sum_{1 \le i < j \le 3} (\tilde{\alpha}_i - \tilde{\alpha}_j)^2 \Bigr\rvert \\
   &\le 6 \abs{h}^2 M_\infty^2 \le 6 \abs{h}^2 C_*^2 \abs{\disc(F)}^{2 + \varepsilon/2},
 \end{align*}
-proving~\eqref{core:hess}.
+proving~\ref{core:hess}.
 
-For~\eqref{core:height}, set $r_i := \abs{L_i(x_0, y_0)}$ and $d_{ij} := \abs{\gamma_i \delta_j - \gamma_j \delta_i} \le 1$, re-indexed so that $r_1 \le r_2 \le \dots \le r_n$. Solving $\gamma_1 x_0 - \delta_1 y_0 = L_1(x_0, y_0)$ and $\gamma_j x_0 - \delta_j y_0 = L_j(x_0, y_0)$ by Cramer's rule with $\abs{\gamma_i}, \abs{\delta_i} \le 1$ gives $d_{1j} Y_0 \le r_1 + r_j \le 2 r_j$, so $r_j \ge \frac{1}{2} d_{1j} Y_0$ for $2 \le j \le n$. Multiplying the $n - 1$ inequalities $M_\infty \ge \frac{d_{1j}}{r_1 r_j}$ ($2 \le j \le n$) and substituting $r_1 = \frac{\abs{h}}{\abs{c} \prod_{j=2}^n r_j}$ yields
+For~\ref{core:height}, set $r_i := \abs{L_i(x_0, y_0)}$ and $d_{ij} := \abs{\gamma_i \delta_j - \gamma_j \delta_i} \le 1$, re-indexed so that $r_1 \le r_2 \le \dots \le r_n$. Solving $\gamma_1 x_0 - \delta_1 y_0 = L_1(x_0, y_0)$ and $\gamma_j x_0 - \delta_j y_0 = L_j(x_0, y_0)$ by Cramer's rule with $\abs{\gamma_i}, \abs{\delta_i} \le 1$ gives $d_{1j} Y_0 \le r_1 + r_j \le 2 r_j$, so $r_j \ge \frac{1}{2} d_{1j} Y_0$ for $2 \le j \le n$. Multiplying the $n - 1$ inequalities $M_\infty \ge \frac{d_{1j}}{r_1 r_j}$ ($2 \le j \le n$) and substituting $r_1 = \frac{\abs{h}}{\abs{c} \prod_{j=2}^n r_j}$ yields
 \begin{align*}
   M_\infty^{n-1}
   &\ge \frac{\abs{c}^{n-1}}{\abs{h}^{n-1}} \Bigl(\prod_{j=2}^n d_{1j}\Bigr) \Bigl(\prod_{j=2}^n r_j\Bigr)^{n-2} \\
@@ -332,12 +335,12 @@ Taking $(n-1)$-th roots and applying the bound $\prod_{j=2}^n d_{1j} \ge \prod_{
 \[
   M_\infty \ge \frac{\abs{\disc(F)}^{1/2}}{\abs{c}^{n-2} \abs{h}} \left(\frac{Y_0}{2}\right)^{n-2}.
 \]
-Combining this with~\eqref{eq:Minfty}, $\abs{c} \le 2^{n/2}\sqrt{n+1}\, X$, and $\abs{\disc(F)} \ll_n X^{2n-2}$ (using $\frac{2n-2}{4(n-2)}\varepsilon \le \varepsilon$ for $n \ge 3$) proves~\eqref{core:height}.
+Combining this with~\eqref{eq:Minfty}, $\abs{c} \le 2^{n/2}\sqrt{n+1}\, X$, and $\abs{\disc(F)} \ll_n X^{2n-2}$ (using $\frac{2n-2}{4(n-2)}\varepsilon \le \varepsilon$ for $n \ge 3$) proves~\ref{core:height}.
 \end{proof}
 
-\section{Degree \texorpdfstring{$n = 3$}{n = 3} Large-Solution Power Saving and Proof of Theorem~\ref{thm:core}\eqref{core:tail}}\label{sec:cubic}
+\section{Degree \texorpdfstring{$n = 3$}{n = 3} Large-Solution Power Saving and Proof of Theorem~\ref{thm:core}\texorpdfstring{\ref{core:tail}}{(d)}}\label{sec:cubic}
 
-For a binary cubic $F(x,y) = a_0 x^3 + a_1 x^2 y + a_2 x y^2 + a_3 y^3 \in \OK[x,y]$, recall the Hessian $H_F$ from Theorem~\ref{thm:core}\eqref{core:hess} and the Jacobian covariant $G_F := \partial_x F \cdot \partial_y H_F - \partial_y F \cdot \partial_x H_F$ (Cayley~\cite{Cayley}; Mordell~\cite{Mor14}). They satisfy
+For a binary cubic $F(x,y) = a_0 x^3 + a_1 x^2 y + a_2 x y^2 + a_3 y^3 \in \OK[x,y]$, recall the Hessian $H_F$ from Theorem~\ref{thm:core}\ref{core:hess} and the Jacobian covariant $G_F := \partial_x F \cdot \partial_y H_F - \partial_y F \cdot \partial_x H_F$ (Cayley~\cite{Cayley}; Mordell~\cite{Mor14}). They satisfy
 \begin{equation}\label{eq:cayley}
 \begin{gathered}
   4 H_F^3 - G_F^2 = 27 \disc(F) F^2, \\
@@ -351,7 +354,7 @@ for all $\gamma \in M_2(\C)$, together with the $(1,0)$-evaluations
   \qquad
   G_F(1,0) = -2 a_1^3 + 9 a_0 a_1 a_2 - 27 a_0^2 a_3.
 \end{equation}
-Theorem~\ref{thm:core}\eqref{core:hess} gives an upper bound on $\abs{4 H_F(x_0, y_0)}$ independent of $X$; to place every large cubic solution in the cusp regime where Chan and Koymans's estimate applies, we pair it with a matching lower bound.
+Theorem~\ref{thm:core}\ref{core:hess} gives an upper bound on $\abs{4 H_F(x_0, y_0)}$ independent of $X$; to place every large cubic solution in the cusp regime where Chan and Koymans's estimate applies, we pair it with a matching lower bound.
 
 \begin{lemma}\label{lem:hess-lower}
 For every $X \ge 1$, every $F \in \F_3(X)$ with $\disc(F) \neq 0$, and every $(x_0, y_0) \in \OK^2$ satisfying $F(x_0, y_0) = h$ and $Y_0 := \size{(x_0, y_0)} \ge 18 \abs{h}^{1/3} X$,
@@ -361,7 +364,7 @@ For every $X \ge 1$, every $F \in \F_3(X)$ with $\disc(F) \neq 0$, and every $(x
 \end{lemma}
 
 \begin{proof}
-Retain the unit-norm factorization $F = c L_1 L_2 L_3$ ($\abs{c} \le 4\sqrt{2}\, X$ by Lemma~\ref{lem:landau}) and the ordering $r_1 \le r_2 \le r_3$ ($r_j \ge \frac{1}{2} d_{1j} Y_0$ for $j = 2, 3$; $r_1 r_2 r_3 = \abs{h}/\abs{c}$) from the proof of Theorem~\ref{thm:core}\eqref{core:height}. Set $u_0 := \tilde{\alpha}_1 - \tilde{\alpha}_2$ and $w_0 := \tilde{\alpha}_2 - \tilde{\alpha}_3$, so $\tilde{\alpha}_1 - \tilde{\alpha}_3 = u_0 + w_0$ and~\eqref{eq:cubic-hess-diff} becomes $H_F(x_0, y_0) = h^2(u_0^2 + u_0 w_0 + w_0^2)$. By~\eqref{eq:root-diff} and $d_{ij} \le 1$,
+Retain the unit-norm factorization $F = c L_1 L_2 L_3$ ($\abs{c} \le 4\sqrt{2}\, X$ by Lemma~\ref{lem:landau}) and the ordering $r_1 \le r_2 \le r_3$ ($r_j \ge \frac{1}{2} d_{1j} Y_0$ for $j = 2, 3$; $r_1 r_2 r_3 = \abs{h}/\abs{c}$) from the proof of Theorem~\ref{thm:core}\ref{core:height}. Set $u_0 := \tilde{\alpha}_1 - \tilde{\alpha}_2$ and $w_0 := \tilde{\alpha}_2 - \tilde{\alpha}_3$, so $\tilde{\alpha}_1 - \tilde{\alpha}_3 = u_0 + w_0$ and~\eqref{eq:cubic-hess-diff} becomes $H_F(x_0, y_0) = h^2(u_0^2 + u_0 w_0 + w_0^2)$. By~\eqref{eq:root-diff} and $d_{ij} \le 1$,
 \[
   \abs{u_0} = \frac{\abs{c} d_{12} r_3}{\abs{h}} \ge \frac{\abs{c} d_{12} d_{13} d_{23} Y_0}{2\abs{h}} = \frac{\abs{\disc(F)}^{1/2} Y_0}{2\abs{c}\abs{h}},
 \]
@@ -397,7 +400,7 @@ Assume $\mathcal{S}(\tilde{F}; X) \neq \emptyset$. Picking $F_1 \in \mathcal{S}(
 \[
   F_\sigma(U, V) := U^3 - 3\sigma U V^2 \qquad (\sigma \in \{+1, -1\}),
 \]
-which satisfy $\abs{\disc(F_\sigma)} = 108$, $H_{F_\sigma}(U, V) = 9(\sigma U^2 + V^2)$, and $F_\sigma(U, V) = 4 U^3 - \frac{\sigma}{3} H_{F_\sigma}(U, V) U$. Set $\sigma := -1$ if $d = 1$ and $\disc(\tilde{F}) < 0$, and $\sigma := +1$ otherwise.
+satisfying $\abs{\disc(F_\sigma)} = 108$, $H_{F_\sigma}(U, V) = 9(\sigma U^2 + V^2)$, and the cubic identity $F_\sigma(U, V) = 4 U^3 - \frac{\sigma}{3} H_{F_\sigma}(U, V) U$. Set $\sigma := -1$ if $d = 1$ and $\disc(\tilde{F}) < 0$, and $\sigma := +1$ otherwise.
 
 When $\sigma = +1$, the cubic $\tilde{F}$ has three distinct roots in $\mathbb{P}^1(K_\infty)$, so $3$-transitivity of $\GL_2(K_\infty)$ furnishes $\tau_0 \in \GL_2(K_\infty)$ sending $[0:1]$ and $[\pm\sqrt{3}:1]$ to the roots of $\tilde{F}$, giving $\tilde{F} \circ \tau_0 = \mu_0 F_+$ for some $\mu_0 \in K_\infty^\times$.
 
@@ -451,11 +454,11 @@ Next we extend the local root bounds of~\cite[Lemma~3.1]{CK26} and the cusp esti
 \begin{proof}
 At any nonzero prime ideal $\mathfrak{p}$ of $\OK$, let $R = \mathcal{O}_{K,\mathfrak{p}}$, let $\pi$ be a uniformizer, $q = N(\mathfrak{p})$, $t_2 = v_{\mathfrak{p}}(2)$, and $k \ge 1$. For any $u \in R^\times$, the congruence $y^2 \equiv u \pmod{\pi^k R}$ has at most $2 q^{t_2}$ solutions in $R/\pi^k R$: if $y_0 \in R^\times$ is one solution, then $\pi^k \mid (y - y_0)(y + y_0)$ and $v_{\mathfrak{p}}((y+y_0) - (y-y_0)) = t_2$ force one factor into $\pi^{\max(0, k - t_2)} R$, confining $y$ to $\pm y_0 \bmod \pi^{\max(0, k - t_2)} R$.
 
-For~\eqref{lr:4}, fix $\mathfrak{p}^e \parallel v\OK$ ($e \ge 1$) and $a = v_{\mathfrak{p}}(\mathfrak{a}) \le e$. If $e \le 2a$, then $\abs{R/\pi^{2e} R} \le q^{4a}$. If $e > 2a$, then $v_{\mathfrak{p}}(\xi) = a$ and $v_{\mathfrak{p}}(s) = 4a$; writing $\xi = \pi^a \eta$ and $s = \pi^{4a} s'$ ($s' \in R^\times$) gives $\eta^4 \equiv s' \pmod{\pi^{2e - 4a} R}$, which by applying the square-root bound twice (to $y = \eta^2$ and then $\eta$) has at most $4 q^{2 t_2}$ solutions modulo $\pi^{2e - 4a} R$, lifting to at most $4 q^{2 t_2} q^{3a}$ classes of $\xi \bmod \pi^{2e} R$. Multiplying over $\mathfrak{p} \mid v\OK$ via CRT and using $\prod_{\mathfrak{p}} q^{2 t_2} = N(2\OK)^2 \le 16$ proves~\eqref{lr:4}.
+For~\ref{lr:4}, fix $\mathfrak{p}^e \parallel v\OK$ ($e \ge 1$) and $a = v_{\mathfrak{p}}(\mathfrak{a}) \le e$. If $e \le 2a$, then $\abs{R/\pi^{2e} R} \le q^{4a}$. If $e > 2a$, then $v_{\mathfrak{p}}(\xi) = a$ and $v_{\mathfrak{p}}(s) = 4a$; writing $\xi = \pi^a \eta$ and $s = \pi^{4a} s'$ ($s' \in R^\times$) gives $\eta^4 \equiv s' \pmod{\pi^{2e - 4a} R}$, which by applying the square-root bound twice (to $y = \eta^2$ and then $\eta$) has at most $4 q^{2 t_2}$ solutions modulo $\pi^{2e - 4a} R$, lifting to at most $4 q^{2 t_2} q^{3a}$ classes of $\xi \bmod \pi^{2e} R$. Multiplying over $\mathfrak{p} \mid v\OK$ via CRT and using $\prod_{\mathfrak{p}} q^{2 t_2} = N(2\OK)^2 \le 16$ proves~\ref{lr:4}.
 
-For~\eqref{lr:2}, fix $\mathfrak{p}^e \parallel w\OK$ ($e \ge 1$), $t_3 = v_{\mathfrak{p}}(3)$, and $j = v_{\mathfrak{p}}(\mathfrak{d}) = \lfloor \min(e, v_{\mathfrak{p}}(c))/2 \rfloor$. If $e \le t_3$, then $\abs{R/\pi^e R} \le q^{t_3}$ immediately.
+For~\ref{lr:2}, fix $\mathfrak{p}^e \parallel w\OK$ ($e \ge 1$), $t_3 = v_{\mathfrak{p}}(3)$, and $j = v_{\mathfrak{p}}(\mathfrak{d}) = \lfloor \min(e, v_{\mathfrak{p}}(c))/2 \rfloor$. If $e \le t_3$, then $\abs{R/\pi^e R} \le q^{t_3}$ immediately.
 
-Suppose now that $e > t_3$ and a solution exists, so $\pi^{t_3} \mid c$. Setting $e_1 = e - t_3 \ge 1$, $c_1 = (3\pi^{-t_3})^{-1}(\pi^{-t_3} c) \in R$, and $j_1 = \lfloor \min(e_1, v_{\mathfrak{p}}(c_1))/2 \rfloor \le j$ reduces the congruence to $r^2 \equiv c_1 \pmod{\pi^{e_1} R}$. If $v_{\mathfrak{p}}(c_1) \ge e_1$, then $\pi^{\lceil e_1/2 \rceil} \mid r$, giving $q^{j_1}$ solutions; if $v_{\mathfrak{p}}(c_1) = 2 j_1 < e_1$, writing $r = \pi^{j_1} y$ yields at most $2 q^{t_2} q^{j_1}$ solutions. Lifting from $\pi^{e_1} R$ to $\pi^e R$ gives at most $2 q^{t_2 + t_3} q^j$ classes, and CRT with $\prod_{\mathfrak{p}} q^{t_2 + t_3} = N(6\OK) \le 36$ proves~\eqref{lr:2}.
+Suppose now that $e > t_3$ and a solution exists, so $\pi^{t_3} \mid c$. Setting $e_1 = e - t_3 \ge 1$, $c_1 = (3\pi^{-t_3})^{-1}(\pi^{-t_3} c) \in R$, and $j_1 = \lfloor \min(e_1, v_{\mathfrak{p}}(c_1))/2 \rfloor \le j$ reduces the congruence to $r^2 \equiv c_1 \pmod{\pi^{e_1} R}$. If $v_{\mathfrak{p}}(c_1) \ge e_1$, then $\pi^{\lceil e_1/2 \rceil} \mid r$, giving $q^{j_1}$ solutions; if $v_{\mathfrak{p}}(c_1) = 2 j_1 < e_1$, writing $r = \pi^{j_1} y$ yields at most $2 q^{t_2} q^{j_1}$ solutions. Lifting from $\pi^{e_1} R$ to $\pi^e R$ gives at most $2 q^{t_2 + t_3} q^j$ classes, and CRT with $\prod_{\mathfrak{p}} q^{t_2 + t_3} = N(6\OK) \le 36$ proves~\ref{lr:2}.
 \end{proof}
 
 Set $\mathcal{N}_K(Z; B_0) := \{(c_4, c_6) \in \OK^2 : 0 < \abs{c_4^3 - c_6^2} \le B_0,\; Z \le \abs{c_4} < 2Z\}$. Replacing continued fractions by Minkowski approximation and tracking the ideal class of $u\OK + v\OK$ extends~\cite[Theorem~1.2]{CK26} to every imaginary quadratic field.
@@ -480,7 +483,7 @@ which has volume $2^{2d}\covol(\OK^2)$. Rescaling a nonzero lattice point $(u_0,
   w &:= u^3 - 3 c_4 u v^2 + 2 c_6 v^3 = \gamma^2(u + 2 v\alpha) - 2(\alpha^3 - c_6) v^3, \\
   s &:= 4 u w - 3 r^2 = \gamma^3(u + 3 v\alpha) - 8(\alpha^3 - c_6) u v^3.
 \end{align*}
-This choice of $V$ is governed by balancing the two terms of $s$: equating the approximation contribution $\abs{\gamma}^3\abs{u} \ll_K \abs{v} Z^{1/2} V^{-3}$ with the cusp-discrepancy contribution $\abs{\alpha^3 - c_6}\abs{u}\abs{v}^3 \ll_K \abs{v} B_0 Z^{-1} V^3$ yields $V^6 = Z^{3/2}/B_0$, i.e., $V = Z^{1/4} B_0^{-1/6}$, and requiring $V \ge 4\Lambda_K$ forces $Z \ge C_0 B_0^{2/3}$.
+This choice of $V$ is governed by balancing the two terms of $s$: equating the approximation contribution $\abs{\gamma}^3\abs{u} \ll_K \abs{v} Z^{1/2} V^{-3}$ with the cusp-discrepancy contribution $\abs{\alpha^3 - c_6}\abs{u}\abs{v}^3 \ll_K \abs{v} B_0 Z^{-1} V^3$ yields $V^6 = Z^{3/2}/B_0$, hence $V = Z^{1/4} B_0^{-1/6}$, and requiring $V \ge 4\Lambda_K$ forces $Z \ge C_0 B_0^{2/3}$.
 
 Expanding $s = u^4 - 6 c_4 u^2 v^2 + 8 c_6 u v^3 - 3 c_4^2 v^4$ gives $3 r^2 \equiv -s \pmod{w\OK}$, and any tuple $(v, r, w, s)$ with $w \neq 0$ uniquely recovers $u = (s + 3r^2)/(4w)$ and hence $(c_4, c_6)$. Writing $u = \xi + \delta$ with $\xi \in \OK/v^2\OK$ and $\delta \in v^2\OK$ (so $\delta^2, \delta v^2, v^4 \in v^3\OK$) yields
 \begin{align*}
@@ -491,9 +494,9 @@ Set $R_v := \abs{v} B_0^{1/6} Z^{1/4}$, $W_v := \abs{v} B_0^{1/3}$, and $S_v := 
 
 At each prime power $\mathfrak{p}^e \parallel v\OK$ with $a = v_{\mathfrak{p}}(\mathfrak{a}_i) \le e$, the condition $e > a$ forces $v_{\mathfrak{p}}(u) = a$. If $ws = 0$, every $\mathfrak{p} \mid v\OK$ must satisfy $2e \le 4a$, so $\abs{v} \le M_K^{2/d} = O_K(1)$ and $\gamma \neq 0$ ($\abs{r} \ge 1$): when $w = 0$, we obtain $\abs{\gamma} \ll_K B_0^{1/2} Z^{-1}$ and $\abs{r} \ll_K B_0^{1/2} Z^{-1/2}$, yielding $\ll_K Z^{d/2}(B_0^{1/2} Z^{-1/2})^d = B_0^{d/2}$ pairs $(u, r)$ (and hence $(c_4, c_6)$); when $s = 0$ and $w \neq 0$, we get $\abs{r} \ll_K B_0^{1/3}$ and $u \mid 3 r^2$, yielding $\ll_{K,\varepsilon} B_0^{d/3 + \varepsilon} \ll_K B_0^{2d/3}$ pairs.
 
-Now assume $ws \neq 0$. Comparing $2e$ with $4a$ prime by prime gives $\gcd(w\OK, v^3\OK) \mid \mathfrak{a}_i^6$, $\gcd(s\OK, v^2\OK) \mid \mathfrak{a}_i^4$, and $\gcd(6\xi^2\OK, v^3\OK) \mid 6\mathfrak{a}_i^3$. Fix $i$ and $1 \le \abs{v} \le \Lambda_K V$, and let $\mathfrak{d}$ be the largest ideal with $\mathfrak{d}^2 \mid (s\OK + w\OK)$, so $1 \le N(\mathfrak{d}) \ll_K S_v^{d/2} \ll_K Z^{d/4}$. Nonzero $s \in \mathfrak{d}^2$ obey $\abs{s} \ge N(\mathfrak{d})^{2/d}$, giving $0$ choices if $C_K S_v < N(\mathfrak{d})^{2/d}$ and $\ll_K S_v^d / N(\mathfrak{d})^2$ choices otherwise; Lemma~\ref{lem:local-roots}\eqref{lr:4} and the standard divisor bound $4^{\omega(v)} \le \tau_K(v^3\OK) \ll_{K,\varepsilon} Z^{\varepsilon/4}$ then give $\ll_{K,\varepsilon} Z^{\varepsilon/4}$ classes $\xi \bmod v^2\OK$.
+Now assume $ws \neq 0$. Comparing $2e$ with $4a$ prime by prime gives $\gcd(w\OK, v^3\OK) \mid \mathfrak{a}_i^6$, $\gcd(s\OK, v^2\OK) \mid \mathfrak{a}_i^4$, and $\gcd(6\xi^2\OK, v^3\OK) \mid 6\mathfrak{a}_i^3$. Fix $i$ and $1 \le \abs{v} \le \Lambda_K V$, and let $\mathfrak{d}$ be the largest ideal with $\mathfrak{d}^2 \mid (s\OK + w\OK)$, so $1 \le N(\mathfrak{d}) \ll_K S_v^{d/2} \ll_K Z^{d/4}$. Nonzero $s \in \mathfrak{d}^2$ obey $\abs{s} \ge N(\mathfrak{d})^{2/d}$, giving $0$ choices if $C_K S_v < N(\mathfrak{d})^{2/d}$ and $\ll_K S_v^d / N(\mathfrak{d})^2$ choices otherwise; Lemma~\ref{lem:local-roots}\ref{lr:4} and the standard divisor bound $4^{\omega(v)} \le \tau_K(v^3\OK) \ll_{K,\varepsilon} Z^{\varepsilon/4}$ then give $\ll_{K,\varepsilon} Z^{\varepsilon/4}$ classes $\xi \bmod v^2\OK$.
 
-We next count $r$ for fixed $(v, \mathfrak{d}, s, \xi, w)$. The congruences modulo $v^3\OK$ and $w\OK$ confine $r$ to $O_K(1)$ classes modulo $v^3\OK$ and, by Lemma~\ref{lem:local-roots}\eqref{lr:2} with $2^{\omega(w)} \le \tau_K(w\OK) \ll_{K,\varepsilon} Z^{\varepsilon/4}$, to $\ll_{K,\varepsilon} Z^{\varepsilon/4} N(\mathfrak{d})$ classes modulo $w\OK$. By CRT, $r$ lies in $\ll_{K,\varepsilon} Z^{\varepsilon/4} N(\mathfrak{d})$ cosets modulo $\mathfrak{m} := w\OK \cap v^3\OK$ (which satisfies $N(\mathfrak{m}) \ge \abs{w}^d \abs{v}^{3d}/M_K^6$), leaving
+We next count $r$ for fixed $(v, \mathfrak{d}, s, \xi, w)$. The congruences modulo $v^3\OK$ and $w\OK$ confine $r$ to $O_K(1)$ classes modulo $v^3\OK$ and, by Lemma~\ref{lem:local-roots}\ref{lr:2} with $2^{\omega(w)} \le \tau_K(w\OK) \ll_{K,\varepsilon} Z^{\varepsilon/4}$, to $\ll_{K,\varepsilon} Z^{\varepsilon/4} N(\mathfrak{d})$ classes modulo $w\OK$. By CRT, $r$ lies in $\ll_{K,\varepsilon} Z^{\varepsilon/4} N(\mathfrak{d})$ cosets modulo $\mathfrak{m} := w\OK \cap v^3\OK$ (which satisfies $N(\mathfrak{m}) \ge \abs{w}^d \abs{v}^{3d}/M_K^6$), leaving
 \[
   \ll_{K,\varepsilon} Z^{\varepsilon/4} N(\mathfrak{d})\Bigl(\frac{B_0^{d/6} Z^{d/4}}{\abs{w}^d \abs{v}^{2d}} + 1\Bigr)
 \]
@@ -501,7 +504,7 @@ choices of $r$.
 
 We now sum over $w \in \mathfrak{d}^2 \setminus \{0\}$ with $\abs{w} \ll_K W_v$ and $w \equiv \xi^3 \pmod{v^2\OK}$. Writing $w\OK = \mathfrak{d}^2 \mathfrak{b}$ and applying partial summation to Faye's ideal-norm count~\cite[eq.~(6) in Lemma~4.2]{Faye26} gives $\sum_w \abs{w}^{-d} \ll_K \log(2Z) N(\mathfrak{d})^{-2}$. For the $+1$ term, $w$ lies in at most one coset modulo $\mathfrak{m}' := \mathfrak{d}^2 \cap v^2\OK$ (with $N(\mathfrak{m}') \ge N(\mathfrak{d})^2 \abs{v}^{2d}/M_K^4$), contributing $\ll_K B_0^{d/3} N(\mathfrak{d})^{-2} \abs{v}^{-d} + 1$.
 
-Finally, summing over $\mathfrak{d}$ via partial summation from~\cite[eq.~(6)]{Faye26} (which yields $\sum_{N(\mathfrak{d}) \le T} N(\mathfrak{d})^{-1} \ll_K \log(2T)$ and $\sum_{\mathfrak{d} \neq 0} N(\mathfrak{d})^{-3} \ll_K 1$) and then over $1 \le \abs{v} \le \Lambda_K V \asymp_K Z^{1/4} B_0^{-1/6}$ gives
+Finally, partial summation from~\cite[eq.~(6)]{Faye26} gives $\sum_{N(\mathfrak{d}) \le T} N(\mathfrak{d})^{-1} \ll_K \log(2T)$ and $\sum_{\mathfrak{d} \neq 0} N(\mathfrak{d})^{-3} \ll_K 1$. Summing first over $\mathfrak{d}$ and then over $1 \le \abs{v} \le \Lambda_K V$ (where $\Lambda_K V \asymp_K Z^{1/4} B_0^{-1/6}$) yields
 \begin{align*}
   \#\mathcal{N}_K(Z; B_0)
   &\ll_{K,\varepsilon} Z^{\varepsilon/2} (\log 2Z)^3 \sum_{1 \le \abs{v} \le \Lambda_K V}
@@ -510,12 +513,12 @@ Finally, summing over $\mathfrak{d}$ via partial summation from~\cite[eq.~(6)]{F
 \end{align*}
 \end{proof}
 
-\begin{proof}[Proof of Theorem~\ref{thm:core}\eqref{core:tail}]
+\begin{proof}[Proof of Theorem~\ref{thm:core}\ref{core:tail}]
 Since $\#\F_n(X) = O_{n,K,h}(1)$ on bounded $X$-intervals, we take $X$ sufficiently large in terms of $(n, K, h)$. The cutoff $X^{n - 1.05}$ lies below $X^{n - 1}$ (keeping the medium range inside $o(X^{dn})$ in Section~\ref{sec:asymptotic}) while still feeding every large cubic solution into the cusp regime: at $Z \ll D_0^{2+\varepsilon}$, the two terms $B_0^{2d/3}$ and $B_0^{d/6} Z^{d/4}$ of Theorem~\ref{thm:cusp} balance at $D_0^{2d/3 + O(\varepsilon)}$, and multiplying by Proposition~\ref{prop:fiber}'s bound $(X^4/D_0)^{d/2+\varepsilon}$ leaves a positive power $D_0^{d/6 + O(\varepsilon)}$ concentrating the dyadic sum at $D_0 \asymp X^4$ to yield $X^{(8/3 + O(\varepsilon))d} \ll X^{(3 - 1/4)d}$.
 
-If $n \ge 4$, then $\frac{2n-3}{n-2} \le \frac{5}{2} < n - 1.05$, so Theorem~\ref{thm:core}\eqref{core:height} with $\varepsilon = 0.1$ implies that for all sufficiently large $X$, no $F \in \F_n(X)$ with $\disc(F) \neq 0$ admits a solution with $\size{x} > X^{n - 1.05}$; combining with~\eqref{core:disc} gives $\ll_{n,K,h} X^{(n-1)d} \le X^{(n - 1/4)d}$.
+If $n \ge 4$, then $\frac{2n-3}{n-2} \le \frac{5}{2} < n - 1.05$, so Theorem~\ref{thm:core}\ref{core:height} with $\varepsilon = 0.1$ implies that for all sufficiently large $X$, no $F \in \F_n(X)$ with $\disc(F) \neq 0$ admits a solution with $\size{x} > X^{n - 1.05}$; combining with~\ref{core:disc} gives $\ll_{n,K,h} X^{(n-1)d} \le X^{(n - 1/4)d}$.
 
-Now let $n = 3$ and set $\varepsilon = \frac{1}{400}$. Partition $1 \le \abs{\disc(F)} \le 54 X^4$ into $O(\log 2X)$ dyadic shells $D_0 \le \abs{\disc(F)} < 2 D_0$ ($D_0 = 2^m$), and put $B_0 := 864\abs{h}^2 D_0$. For any $F$ in this shell and $(x_0, y_0) \in \OK^2$ with $F(x_0, y_0) = h$ and $Y_0 := \size{(x_0, y_0)} > X^{1.95} \ge 18 \abs{h}^{1/3} X$, set $(c_4, c_6) := (4 H_F(x_0, y_0), 4 G_F(x_0, y_0)) \in \OK^2$. By~\eqref{eq:cayley}, Lemma~\ref{lem:hess-lower}, and Theorem~\ref{thm:core}\eqref{core:hess}, there exists a constant $C' = C'(K, h) > 0$ such that
+Now let $n = 3$ and set $\varepsilon = \frac{1}{400}$. Partition $1 \le \abs{\disc(F)} \le 54 X^4$ into $O(\log 2X)$ dyadic shells $D_0 \le \abs{\disc(F)} < 2 D_0$ ($D_0 = 2^m$), and put $B_0 := 864\abs{h}^2 D_0$. For any $F$ in this shell and $(x_0, y_0) \in \OK^2$ with $F(x_0, y_0) = h$ and $Y_0 := \size{(x_0, y_0)} > X^{1.95} \ge 18 \abs{h}^{1/3} X$, set $(c_4, c_6) := (4 H_F(x_0, y_0), 4 G_F(x_0, y_0)) \in \OK^2$. By~\eqref{eq:cayley}, Lemma~\ref{lem:hess-lower}, and Theorem~\ref{thm:core}\ref{core:hess}, there exists a constant $C' = C'(K, h) > 0$ such that
 \begin{align*}
   0 < \abs{c_4^3 - c_6^2} &= 432\abs{h}^2 \abs{\disc(F)} < B_0, \\
   \abs{c_4} &\ge \frac{11}{512} D_0 X^{1.90} = \frac{11}{442368\abs{h}^2} B_0 X^{1.90} \ge C_0(K) B_0^{2/3}, \\
@@ -528,7 +531,7 @@ With $s_0 = a_0 x_0^2 + a_1 x_0 y_0 + a_2 y_0^2$ and $r_0 = -a_3 y_0^2$ ($x_0 s_
   \ll_{K,h} (\log 2X) \sum_{1 \le D_0 = 2^m \le 54 X^4} &D_0^{2d/3 + 4\varepsilon} \left(\frac{X^4}{D_0}\right)^{d/2 + \varepsilon} \\
   &\ll_{K,h} (\log 2X)\, X^{8d/3 + 16\varepsilon} \ll_{K,h} X^{(3 - 1/4)d},
 \end{align*}
-since $\frac{8}{3} d + 16\varepsilon \le 2.71 d < 2.75 d$. Adding~\eqref{core:disc} ($O_K(X^{2d})$) proves Theorem~\ref{thm:core}\eqref{core:tail}.
+since $\frac{8}{3} d + 16\varepsilon \le 2.71 d < 2.75 d$. Adding~\ref{core:disc} ($O_K(X^{2d})$) proves Theorem~\ref{thm:core}\ref{core:tail}.
 \end{proof}
 
 \section{Small-Solution Control and Proof of Theorem~\ref{thm:asymptotic}}\label{sec:asymptotic}
@@ -555,9 +558,9 @@ Comparing coefficients gives $x_2 B_0 = h^n c_0$ and $x_2 B_i = h^n c_i + x_1 B_
   \abs{B_i} \le \frac{2(i+1)\abs{h}^n X}{R} \le \frac{R_0}{R} \qquad (0 \le i \le n - 1).
 \]
 
-For~\eqref{sm:small}, on each dyadic shell $2^k \le R < 2^{k+1}$ overlapping $[R_*, R_0]$ ($2^k > R_*/2$, with at most $N_K(2^{k+1})^2 \le 3^{2d} 2^{2d(k+1)}$ pairs $(x_1, x_2)$), each $B_i$ has at most $N_K(R_0/2^k) \le 3^d (R_0/2^k)^d$ choices. Summing over $2^k > R_*/2$ yields $\ll_{n,K,h} X^{dn} \sum_{2^k > R_*/2} 2^{-d(n-2)k} \ll_{n,K,h} R_*^{-d(n-2)} X^{dn}$, as $d(n-2) \ge 1$.
+For~\ref{sm:small}, on each dyadic shell $2^k \le R < 2^{k+1}$ overlapping $[R_*, R_0]$ ($2^k > R_*/2$, with at most $N_K(2^{k+1})^2 \le 3^{2d} 2^{2d(k+1)}$ pairs $(x_1, x_2)$), each $B_i$ has at most $N_K(R_0/2^k) \le 3^d (R_0/2^k)^d$ choices. Summing over $2^k > R_*/2$ yields $\ll_{n,K,h} X^{dn} \sum_{2^k > R_*/2} 2^{-d(n-2)k} \ll_{n,K,h} R_*^{-d(n-2)} X^{dn}$, as $d(n-2) \ge 1$.
 
-For~\eqref{sm:med}, $R > R_0$ forces $\abs{B_i} < 1$, hence $B_i = 0$, so $F = F_0$ is uniquely determined by $(x_1, x_2)$. Set $M := a_0 x_1^n - h$; since $M = -x_2 \sum_{i=1}^n a_i x_1^{n-i} x_2^{i-1}$, we have $x_2 \mid M$. Pairs with $M = 0$ satisfy $x_1 \mid h$, contributing $O_{K,h}(Y^d)$ pairs. For each of the at most $N_K(X) N_K(Y) \ll_K X^d Y^d$ pairs $(a_0, x_1)$ with $0 < \abs{M} \le 2\abs{h} X Y^n$, the standard ideal-divisor bound gives at most $6\tau_K(M\OK) \ll_{K,h,\varepsilon} (X Y^n)^\varepsilon$ divisors $x_2 \mid M$.
+For~\ref{sm:med}, $R > R_0$ forces $\abs{B_i} < 1$, hence $B_i = 0$, so $F = F_0$ is uniquely determined by $(x_1, x_2)$. Set $M := a_0 x_1^n - h$; since $M = -x_2 \sum_{i=1}^n a_i x_1^{n-i} x_2^{i-1}$, we have $x_2 \mid M$. Pairs with $M = 0$ satisfy $x_1 \mid h$, contributing $O_{K,h}(Y^d)$ pairs. For each of the at most $N_K(X) N_K(Y) \ll_K X^d Y^d$ pairs $(a_0, x_1)$ with $0 < \abs{M} \le 2\abs{h} X Y^n$, the standard ideal-divisor bound gives at most $6\tau_K(M\OK) \ll_{K,h,\varepsilon} (X Y^n)^\varepsilon$ divisors $x_2 \mid M$.
 \end{proof}
 
 To capture every solution regardless of whether its content ideal $\mathfrak{d} = x_1\OK + x_2\OK$ is principal, we generalize~\cite[Lemma~3.4]{Faye26} to arbitrary content ideals.
@@ -596,7 +599,7 @@ To bound pairwise overlaps for $1 \le m < m' \le M$, we separate proportional an
 \[
   \lim_{X \to \infty} X^{-dn} N_1(X; R_*) = \frac{1}{e_n} \sum_{x \in \mathcal{S}_h(R_*)} N(\mathfrak{d}(x))^n \nu_K(x).
 \]
-On the other hand, once $X$ is large enough that $R_* < R_0 := 2 n \abs{h}^n X < X^{n - 1.05}$, every form counted by $N_h(X) - N_1(X; R_*) \ge 0$ admits a solution in $(R_*, R_0]$, in $(R_0, X^{n-1.05}]$, or above $X^{n-1.05}$. Applying Proposition~\ref{prop:small}\eqref{sm:small} on $(R_*, R_0]$, Proposition~\ref{prop:small}\eqref{sm:med} at $Y = X^{n-1.05}$ with $\varepsilon = \frac{d}{40(1 + n^2)}$ (contributing $\ll_{n,K,h} X^{(n - 0.025)d} = o(X^{dn})$), and Theorem~\ref{thm:core}\eqref{core:tail} (contributing $\ll_{n,K,h} X^{(n - 1/4)d} = o(X^{dn})$) gives
+On the other hand, once $X$ is large enough that $R_* < R_0 := 2 n \abs{h}^n X < X^{n - 1.05}$, every form counted by $N_h(X) - N_1(X; R_*) \ge 0$ admits a solution in $(R_*, R_0]$, in $(R_0, X^{n-1.05}]$, or above $X^{n-1.05}$. Applying Proposition~\ref{prop:small}\ref{sm:small} on $(R_*, R_0]$, Proposition~\ref{prop:small}\ref{sm:med} at $Y = X^{n-1.05}$ with $\varepsilon = \frac{d}{40(1 + n^2)}$ (contributing $\ll_{n,K,h} X^{(n - 0.025)d} = o(X^{dn})$), and Theorem~\ref{thm:core}\ref{core:tail} (contributing $\ll_{n,K,h} X^{(n - 1/4)d} = o(X^{dn})$) gives
 \begin{multline*}
   \limsup_{X \to \infty} \Bigl\lvert X^{-dn} N_h(X) - \frac{1}{e_n} \sum_{x \in \mathcal{S}_h(R_*)} N(\mathfrak{d}(x))^n \nu_K(x) \Bigr\rvert \\
   \ll_{n,K,h} R_*^{-d(n-2)}.
@@ -618,31 +621,31 @@ S.~Akhtari, \emph{A positive proportion of locally soluble quartic Thue equation
 S.~Akhtari and M.~Bhargava, \emph{A positive proportion of Thue equations fail the integral Hasse principle}, Amer. J. Math. \textbf{141} (2019), no.~2, 283--307.
 
 \bibitem{Alpoge}
-L.~Alp\"oge et al., \emph{Lean~4 proof of abc, Riemann, Vojta, and sharp Mordell height inequalities}, 2026 release (\nolinkurl{Alpoge.SharpMordellConjecture}), \url{https://math.mit.edu/~drew/alpoge-anon-claude/}.
-
-\bibitem{Sernau26}
-L.~Sernau, \emph{abc, Riemann, Vojta and related theorems, in Lean~4} (\nolinkurl{lsernau/abc-lean}, commit \nolinkurl{6b1a33c1}, Apache-2.0; Lean~4.36 module-system port of \nolinkurl{Theorems.SharpMordell} at \nolinkurl{linh-math-proofs/abc-lean-sharp-mordell}), \url{https://github.com/lsernau/abc-lean}, 2026.
+L.~Alp\"oge et al., \emph{Lean~4 proof of abc, Riemann, Vojta, and sharp Mordell height inequalities}, 2026 release, \url{https://math.mit.edu/~drew/alpoge-anon-claude/}.
 
 \bibitem{Cayley}
 A.~Cayley, \emph{On the geometrical interpretation of the covariants of a binary cubic}, Quart. J. Pure Appl. Math. \textbf{10} (1870), 148--149.
 
 \bibitem{CK26}
-S.~Chan and P.~Koymans, \emph{Counting elliptic curves by discriminant}, arXiv:2611.31390, 2026.
+S.~Chan and P.~Koymans, \emph{Counting elliptic curves by discriminant}, \href{https://arxiv.org/abs/2611.31390}{arXiv:2611.31390}, 2026.
 
 \bibitem{DM15}
 R.~Dietmann and O.~Marmon, \emph{Random Thue and Fermat equations}, Acta Arith. \textbf{167} (2015), no.~2, 189--200.
 
 \bibitem{Faye26}
-B.~Faye, \emph{Thue equations over $\mathbb{Q}$ and imaginary quadratic fields: small solutions, failures of the integral Hasse principle and the $100\%$ conjecture on average}, arXiv:2612.07466, 2026.
+B.~Faye, \emph{Thue equations over $\mathbb{Q}$ and imaginary quadratic fields: small solutions, failures of the integral Hasse principle and the $100\%$ conjecture on average}, \href{https://arxiv.org/abs/2612.07466}{arXiv:2612.07466}, 2026.
 
 \bibitem{Lan05}
 E.~Landau, \emph{Sur quelques th\'eor\`emes de M.~Petrovitch relatifs aux z\'eros des fonctions analytiques}, Bull. Soc. Math. France \textbf{33} (1905), 251--261.
 
 \bibitem{Ma25}
-D.~Marques, \emph{Almost all binary forms of degree $\ge 3$ fail to represent a fixed integer}, arXiv:2509.09934, 2025 (withdrawn).
+D.~Marques, \emph{Almost all binary forms of degree $\ge 3$ fail to represent a fixed integer}, \href{https://arxiv.org/abs/2509.09934}{arXiv:2509.09934}, 2025 (withdrawn).
 
 \bibitem{Mor14}
 L.~J.~Mordell, \emph{Indeterminate equations of the third and fourth degrees}, Quart. J. Pure Appl. Math. \textbf{45} (1914), 170--186.
+
+\bibitem{Sernau26}
+L.~Sernau, \emph{abc, Riemann, Vojta and related theorems, in Lean~4} (Apache-2.0, commit \texttt{6b1a33c1}; Lean~4.36 module-system port at \url{https://github.com/linh-math-proofs/abc-lean-sharp-mordell}), \url{https://github.com/lsernau/abc-lean}, 2026.
 
 \end{thebibliography}
 \end{document}
