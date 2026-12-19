@@ -1,6 +1,6 @@
-name = "proof_ws"
-version = "0.1.0"
-defaultTargets = ["Defs", "CubicAlgebra", "CubicCusp", "CubicThue", "IdealCongruences", "ProjLineHeight", "RingHelpers", "SmallSolutions", "UniversalHeight", "Solution"]
+name = "faye_thue_100_percent"
+version = "0.2.0"
+defaultTargets = ["Defs", "CubicAlgebra", "CubicCusp", "CubicThue", "IdealCongruences", "ProjLineHeight", "RingHelpers", "SmallSolutions", "UniversalHeight", "SharpMordellBridge", "Solution"]
 
 [leanOptions]
 pp.unicode.fun = true
@@ -11,6 +11,15 @@ relaxedAutoImplicit = false
 name = "mathlib"
 scope = "leanprover-community"
 rev = "v4.36.0"
+
+[[require]]
+name = "AbcLeanSharpMordell"
+git = "https://github.com/linh-math-proofs/abc-lean-sharp-mordell"
+rev = "31aad7951a1d171c59dde137c27361595d531c5e"
+
+[[lean_lib]]
+name = "Challenge"
+roots = ["Challenge"]
 
 [[lean_lib]]
 name = "Defs"
@@ -49,9 +58,9 @@ name = "UniversalHeight"
 roots = ["UniversalHeight"]
 
 [[lean_lib]]
-name = "Solution"
-roots = ["Solution"]
+name = "SharpMordellBridge"
+roots = ["SharpMordellBridge"]
 
 [[lean_lib]]
-name = "Challenge"
-roots = ["Challenge"]
+name = "Solution"
+roots = ["Solution"]
