@@ -4,6 +4,7 @@
 - **Repository:** <https://github.com/linh-math-proofs/faye-2612-07466-c4c6ed8d3>
 - **Source problem:** arXiv:2612.07466
 - **Zenodo DOI:** <https://doi.org/10.5281/zenodo.25033790>
+- **Palomar Registry (Lean-verified):** [PALOMAR-2026-12-19-000292](https://palomar-registry.org/entry?id=PALOMAR-2026-12-19-000292&version=1)
 - **Canonical files:** [`RESEARCH_NOTE.pdf`](RESEARCH_NOTE.pdf) · [`RESEARCH_NOTE.tex`](RESEARCH_NOTE.tex) · [`CITATION.cff`](CITATION.cff)
 
 ---
@@ -553,7 +554,7 @@ Combining Theorem~(thm:asymptotic) with $\#\F_n(X)/X^{d(n+1)} \to (V_K/\covol(\O
 
 ## Verification and Acknowledgments
 
-The language models Gemini 4 Carbon, Gemini 4 Neon, Claude Opus 5.5, and GPT-6 Luna did the heavy lifting on both the proof and the prose; the author claims no mastery of the subject. A computer-checked unconditional Lean proof of the fixed-$h$ density-zero limit of Corollary~(cor:100) (Conjecture~1.1, importing \nolinkurl{Theorems.sharp_mordell_discs} from a Lean~4.36 module-system port of~\cite{Sernau26}) is archived at <https://doi.org/10.5281/zenodo.25033790>.
+The language models Gemini 4 Carbon, Gemini 4 Neon, Claude Opus 5.5, and GPT-6 Luna did the heavy lifting on both the proof and the prose; the author claims no mastery of the subject. A computer-checked unconditional Lean proof of the fixed-$h$ density-zero limit of Corollary~(cor:100) (Conjecture~1.1, importing \nolinkurl{Theorems.sharp_mordell_discs} from a Lean~4.36 module-system port of~\cite{Sernau26}) is archived at <https://doi.org/10.5281/zenodo.25033790>. The formalization is independently verified and registered in the Palomar Registry (`PALOMAR-2026-12-19-000292`, <https://palomar-registry.org/entry?id=PALOMAR-2026-12-19-000292&version=1>).
 
 ## References
 
